@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
-<title>期末報告同學互評系統 v4｜名單白名單・防弊計分・教師分析儀表板</title>
+<title>期末報告同學互評系統 v5｜報告順序・本班限定・當天截止・人數不足無效・教師分析儀表板</title>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 <script type="importmap">
@@ -114,8 +114,8 @@ table.tbl tr.clickable:hover{background:#f0f7f2;}
 <body>
 <div class="container">
   <div class="header">
-    <h2>🎓 期末報告同學互評系統 v4</h2>
-    <p>名單白名單驗證・自動防自評・去極值防弊計分・即時雲端同步・教師分析儀表板（Excel／圖表／進度／明細）</p>
+    <h2>🎓 期末報告同學互評系統 v5</h2>
+    <p>依報告順序編組・本班限定評分・非本班自動排除・人數不足(≤3)歸零・去極值防弊・即時雲端同步・教師分析儀表板</p>
   </div>
 
   <!-- 身分列 -->
@@ -144,6 +144,7 @@ table.tbl tr.clickable:hover{background:#f0f7f2;}
     <div class="toolbar" style="justify-content:flex-end;">
       <button id="refreshBtn" class="btn btn-ghost">🔄 強制同步</button>
     </div>
+    <div id="myProgress"></div>
     <div id="cardsContainer" class="cards-grid">載入中…</div>
   </div>
 
@@ -171,14 +172,13 @@ table.tbl tr.clickable:hover{background:#f0f7f2;}
       <!-- 排名總表 -->
       <div class="subpage active" id="sub-rank">
         <p style="font-size:.82rem;color:var(--muted);margin-bottom:10px;">
-          💡 加權＝學生平均×80%＋教師×20%。可直接修改「教師評分」欄即時更新。<span class="warn">點任一列</span>可下鑽查看每位評分者的分數。</p>
+          💡 計分規則：依<strong>報告先後順序</strong>編組；<strong>僅採計本班同學評分</strong>（非本班排除）；<strong>各組僅於報告當天、且未逾截止時間才開放評分</strong>（6/18：環工/植醫1–5・養殖1–7；6/25：環工6–10・植醫6–11・養殖8–14）；<strong>跨班級、非當天、有效評分人數 ＜3 之評分一律視為無效,不列入成績平均</strong>；有效人數 ≥3 ＝學生均(去極值)×80%＋教師×20%（≥4 人才去極值）。<span class="warn">點任一列</span>可下鑽查看每位評分者。</p>
         <div id="rankTableContainer"></div>
       </div>
 
       <!-- 進度監控 -->
       <div class="subpage" id="sub-progress">
         <div class="kpi-row" id="kpiRow"></div>
-        <h4 style="margin:6px 0 10px;">🔥 各組收件熱度</h4>
         <div id="heatContainer"></div>
         <h4 style="margin:18px 0 10px;">📝 未完成評分名單（同系內未評遍其他各組者）</h4>
         <div id="unratedContainer"></div>
@@ -228,28 +228,29 @@ const db = getFirestore(app);
 const TEACHER_EMAIL = "kuo0615@gmail.com";
 
 /* ====== 資料(由建置流程注入) ====== */
+/* ====== 資料（依官方評分名單・報告先後順序編排） ====== */
 const groupsData = [
-  {dept:"環工1A",id:"1",title:"空氣污染檢測"},
-  {dept:"環工1A",id:"2",title:"空汙科技執法"},
-  {dept:"環工1A",id:"3",title:"廢棄物管理與循環經濟"},
-  {dept:"環工1A",id:"4",title:"室內環境空汙檢測模擬器"},
-  {dept:"環工1A",id:"5",title:"觀賞魚飼料殘留檢測助手"},
-  {dept:"環工1A",id:"6",title:"噪音汙染檢測"},
-  {dept:"環工1A",id:"7",title:"水質汙染檢測"},
-  {dept:"環工1A",id:"8",title:"月球真空環境分析系統"},
+  {dept:"環工1A",id:"1",title:"室內環境空汙檢測模擬器"},
+  {dept:"環工1A",id:"2",title:"月球真空環境分析系統"},
+  {dept:"環工1A",id:"3",title:"噪音汙染檢測"},
+  {dept:"環工1A",id:"4",title:"空汙科技執法"},
+  {dept:"環工1A",id:"5",title:"應用AI優化垃圾焚化爐燃燒效率與減碳"},
+  {dept:"環工1A",id:"6",title:"水質汙染檢測"},
+  {dept:"環工1A",id:"7",title:"廢棄物管理與循環經濟"},
+  {dept:"環工1A",id:"8",title:"觀賞魚飼料殘留檢測助手"},
   {dept:"環工1A",id:"9",title:"智慧垃圾分類與回收辨識系統"},
-  {dept:"環工1A",id:"10",title:"應用AI優化垃圾焚化爐燃燒效率與減碳"},
-  {dept:"植醫1A",id:"1",title:"智慧葉片健康度快速快篩系統"},
-  {dept:"植醫1A",id:"2",title:"AI田間氣象預測"},
-  {dept:"植醫1A",id:"3",title:"土壤酸鹼度檢測"},
-  {dept:"植醫1A",id:"4",title:"植物病害辨識系統"},
-  {dept:"植醫1A",id:"5",title:"AI精準用農藥"},
-  {dept:"植醫1A",id:"6",title:"水源重金屬污染"},
-  {dept:"植醫1A",id:"7",title:"利用AI進行樹木健康檢查"},
-  {dept:"植醫1A",id:"8",title:"AI影像識別病蟲害"},
-  {dept:"植醫1A",id:"9",title:"無人機在病蟲害防治的應用"},
-  {dept:"植醫1A",id:"10",title:"蟲害報你知"},
-  {dept:"植醫1A",id:"11",title:"AI自動選果"},
+  {dept:"環工1A",id:"10",title:"空氣污染檢測"},
+  {dept:"植醫1A",id:"1",title:"利用AI進行樹木健康檢查"},
+  {dept:"植醫1A",id:"2",title:"AI精準用農藥"},
+  {dept:"植醫1A",id:"3",title:"水源重金屬污染"},
+  {dept:"植醫1A",id:"4",title:"蟲害報你知"},
+  {dept:"植醫1A",id:"5",title:"AI自動選果"},
+  {dept:"植醫1A",id:"6",title:"AI影像識別病蟲害"},
+  {dept:"植醫1A",id:"7",title:"智慧葉片健康度快速快篩系統"},
+  {dept:"植醫1A",id:"8",title:"土壤酸鹼度檢測"},
+  {dept:"植醫1A",id:"9",title:"AI田間氣象預測"},
+  {dept:"植醫1A",id:"10",title:"植物病害辨識系統"},
+  {dept:"植醫1A",id:"11",title:"無人機在病蟲害防治的應用"},
   {dept:"養殖1A",id:"1",title:"AI魚種影像辨識模擬系統"},
   {dept:"養殖1A",id:"2",title:"魚群行為辨識與異常警報模擬系統"},
   {dept:"養殖1A",id:"3",title:"溶氧檢測模擬系統"},
@@ -263,166 +264,204 @@ const groupsData = [
   {dept:"養殖1A",id:"11",title:"綠色生產線"},
   {dept:"養殖1A",id:"12",title:"水質pH檢測系統"},
   {dept:"養殖1A",id:"13",title:"魚類體型分類辨識系統"},
-  {dept:"養殖1A",id:"14",title:"AI智慧殘餌量偵測系統"}
+  {dept:"養殖1A",id:"14",title:"AI智慧殘餌量偵測系統"},
 ];
 const ROSTER_RAW = [
-  ["B11431005","林炳宏","環工1A","1",1],
-  ["B11431004","王郁雯","環工1A","1",0],
-  ["B11431034","吳祐廷","環工1A","1",0],
-  ["B11431006","顏宜甄","環工1A","1",0],
-  ["B11431030","林育禎","環工1A","1",0],
-  ["B11431025","周浩與","環工1A","2",1],
-  ["B11431029","黃俊通","環工1A","2",0],
-  ["B11431003","詹鈞皓","環工1A","2",0],
-  ["B11431012","朱宥豪","環工1A","2",0],
-  ["B11431021","魏堃傑","環工1A","2",0],
-  ["B11431042","賴柏瑞","環工1A","3",1],
-  ["B11431031","洪元亨","環工1A","3",0],
-  ["B11431039","顧宗洋","環工1A","3",0],
-  ["B11431032","鍾明辰","環工1A","3",0],
-  ["B11431036","陳楷傑","環工1A","3",0],
-  ["B11431041","蕭聿婷","環工1A","4",1],
-  ["B11431016","曾苡菱","環工1A","4",0],
-  ["B11431011","鄭立婕","環工1A","4",0],
-  ["B11431040","柯育承","環工1A","4",0],
-  ["B11431014","黃冠傑","環工1A","4",0],
-  ["B11431019","蔡采軒","環工1A","5",1],
-  ["B11431018","李宇歆","環工1A","5",0],
-  ["B11431013","李士宏","環工1A","6",1],
-  ["B11431038","鄭富程","環工1A","6",0],
-  ["B11431010","蕭竣育","環工1A","6",0],
-  ["B11431035","趙錦輝","環工1A","6",0],
-  ["B11431020","許建煌","環工1A","6",0],
-  ["B11431007","陳楷森","環工1A","7",1],
-  ["B11431009","曹佳豪","環工1A","7",0],
-  ["B11431008","王奕捷","環工1A","7",0],
-  ["B11431015","洪廷宇","環工1A","8",1],
-  ["B11431024","張皓鈞","環工1A","8",0],
-  ["B11431044","高景暉","環工1A","8",0],
-  ["B11431002","徐詠平","環工1A","8",0],
-  ["B11431001","陳宇聖","環工1A","8",0],
+  // 環工1A（依報告順序）
+  ["B11431041","蕭聿婷","環工1A","1",1],
+  ["B11431016","曾苡菱","環工1A","1",0],
+  ["B11431011","鄭立婕","環工1A","1",0],
+  ["B11431040","柯育承","環工1A","1",0],
+  ["B11431014","黃冠傑","環工1A","1",0],
+  ["B11431015","洪廷宇","環工1A","2",1],
+  ["B11431024","張皓鈞","環工1A","2",0],
+  ["B11431044","高景暉","環工1A","2",0],
+  ["B11431002","徐詠平","環工1A","2",0],
+  ["B11431001","陳宇聖","環工1A","2",0],
+  ["B11431013","李士宏","環工1A","3",1],
+  ["B11431038","鄭富程","環工1A","3",0],
+  ["B11431010","蕭竣育","環工1A","3",0],
+  ["B11431035","趙錦輝","環工1A","3",0],
+  ["B11431020","許建煌","環工1A","3",0],
+  ["B11431025","周浩與","環工1A","4",1],
+  ["B11431029","黃俊通","環工1A","4",0],
+  ["B11431003","詹鈞皓","環工1A","4",0],
+  ["B11431012","朱宥豪","環工1A","4",0],
+  ["B11431021","魏堃傑","環工1A","4",0],
+  ["B11431017","邱彥翔","環工1A","5",0],
+  ["B11431007","陳楷森","環工1A","6",1],
+  ["B11431009","曹佳豪","環工1A","6",0],
+  ["B11431008","王奕捷","環工1A","6",0],
+  ["B11431042","賴柏瑞","環工1A","7",1],
+  ["B11431031","洪元亨","環工1A","7",0],
+  ["B11431039","顧宗洋","環工1A","7",0],
+  ["B11431032","鍾明辰","環工1A","7",0],
+  ["B11431036","陳楷傑","環工1A","7",0],
+  ["B11431019","蔡采軒","環工1A","8",1],
+  ["B11431018","李宇歆","環工1A","8",0],
   ["B11431043","張俊廷","環工1A","9",1],
   ["B11431023","黃冠閎","環工1A","9",0],
   ["B11431037","鐘咏軒","環工1A","9",0],
-  ["B11431017","邱彥翔","環工1A","10",1],
-  ["B11427036","林翊威","植醫1A","1",1],
-  ["B11427001","鄭智豪","植醫1A","1",0],
-  ["B11427015","林冠霖","植醫1A","1",0],
-  ["B11427020","陳立恩","植醫1A","2",1],
-  ["B11427021","蔡韶軒","植醫1A","2",0],
-  ["B11427026","朱妡平","植醫1A","2",0],
-  ["B11427057","王思芸","植醫1A","2",0],
-  ["B11427045","吳育翰","植醫1A","3",1],
-  ["B11427009","蔡備鈞","植醫1A","3",0],
-  ["B11427017","江鎧任","植醫1A","3",0],
-  ["B11427035","馬致遠","植醫1A","3",0],
-  ["B11427053","邱華漢","植醫1A","3",0],
-  ["B11427032","陳中聖","植醫1A","4",1],
-  ["B11427029","葉俊瑋","植醫1A","4",0],
-  ["B11427018","黃玟銘","植醫1A","4",0],
-  ["B11427005","謝名閎","植醫1A","4",0],
-  ["B11427028","蔡承恩","植醫1A","4",0],
-  ["B11427010","楊俊陞","植醫1A","5",1],
-  ["B11427034","莊宗哲","植醫1A","5",0],
-  ["B11427054","王品岳","植醫1A","5",0],
-  ["B11427012","張藝瀚","植醫1A","5",0],
-  ["B11427041","陳冠憲","植醫1A","5",0],
-  ["B11427003","曾詩芳","植醫1A","6",1],
-  ["B11427002","曾芷瑄","植醫1A","6",0],
-  ["B11427011","陳宣穎","植醫1A","6",0],
-  ["B11427008","沈志忠","植醫1A","7",1],
-  ["B11427019","林哲如","植醫1A","7",0],
-  ["B11427023","莊宥紘","植醫1A","7",0],
-  ["B11427027","吳本祐","植醫1A","7",0],
-  ["B11427007","郭宜恩","植醫1A","8",1],
-  ["B11427025","林芃","植醫1A","8",0],
-  ["B11427030","童莟淯","植醫1A","8",0],
-  ["B11427031","楊辰熙","植醫1A","9",1],
-  ["B11427038","陳薈文","植醫1A","9",0],
-  ["B11427039","楊馥禎","植醫1A","9",0],
-  ["B11427048","吳依侖","植醫1A","9",0],
-  ["B11427056","林秀宸","植醫1A","9",0],
-  ["B11427006","李芷儀","植醫1A","10",1],
-  ["B11427014","林姿伶","植醫1A","10",0],
-  ["B11427022","郭慧禎","植醫1A","10",0],
-  ["B11427024","陳恆信","植醫1A","10",0],
-  ["B11427040","張芷涵","植醫1A","10",0],
-  ["B11427046","鄭順鍠","植醫1A","11",1],
-  ["B11427052","廖浩均","植醫1A","11",0],
-  ["B11427004","楊彥丞","植醫1A","11",0],
-  ["B11427049","陳守謙","植醫1A","11",0],
-  ["B11427051","鄭軒佑","植醫1A","11",0],
-  ["B11413024","莊才賢","養殖1A","1",1],
-  ["B11413061","黃柏綸","養殖1A","1",0],
-  ["B11413007","林昱宏","養殖1A","1",0],
-  ["B11413046","呂秉洋","養殖1A","1",0],
-  ["B11413057","盧致宥","養殖1A","1",0],
-  ["B11413050","林致輝","養殖1A","2",1],
-  ["B11413049","許均瑋","養殖1A","2",0],
-  ["B11413058","洪渤恩","養殖1A","2",0],
-  ["B11413030","莊仁杰","養殖1A","2",0],
-  ["B11413028","林修宏","養殖1A","2",0],
-  ["B11413048","洪御勝","養殖1A","3",1],
-  ["B11413003","侯禹丞","養殖1A","3",0],
-  ["B11413006","黃奕筌","養殖1A","3",0],
-  ["B11413016","王裕翔","養殖1A","3",0],
-  ["B11413002","林宜嫻","養殖1A","4",1],
-  ["B11413029","宋源智","養殖1A","4",0],
-  ["B11413011","林思錡","養殖1A","4",0],
-  ["B11413035","江權祐","養殖1A","4",0],
-  ["B11413055","許紘寧","養殖1A","5",1],
-  ["B11413042","楊思嬅","養殖1A","5",0],
-  ["B11413032","楊艾倪","養殖1A","5",0],
-  ["B11413027","陳璿宇","養殖1A","5",0],
-  ["B11413022","賴允淳","養殖1A","6",1],
-  ["B11413015","曹豪軒","養殖1A","6",0],
-  ["B11413056","何秉權","養殖1A","6",0],
-  ["B11413044","軒豪駿","養殖1A","6",0],
-  ["B11413033","宋顗俊","養殖1A","6",0],
-  ["B11413060","廖少鈞","養殖1A","7",1],
-  ["B11413010","陳季承","養殖1A","7",0],
-  ["B11413004","宋翔麟","養殖1A","7",0],
-  ["B11413020","陳宣諭","養殖1A","7",0],
-  ["B11413036","陳冠翰","養殖1A","8",1],
-  ["B11413008","蘇川仁","養殖1A","8",0],
-  ["B11413013","程立翔","養殖1A","8",0],
-  ["B11413017","游智煌","養殖1A","8",0],
-  ["B11413018","陳冠儒","養殖1A","8",0],
-  ["B11413005","黃宥瑜","養殖1A","9",1],
-  ["B11413009","鄒任榤","養殖1A","9",0],
-  ["B11413053","江承佑","養殖1A","9",0],
-  ["B11413019","楊蕓慈","養殖1A","10",1],
-  ["B11413001","黃詩芳","養殖1A","10",0],
-  ["B11413014","呂亭儀","養殖1A","10",0],
-  ["B11413021","林彥妤","養殖1A","10",0],
-  ["B11413031","吳虹","養殖1A","10",0],
-  ["B11313150","張育誠","養殖1A","11",1],
-  ["B11413025","鄭宇希","養殖1A","11",0],
-  ["B11413023","王柔涵","養殖1A","11",0],
-  ["B11413051","張鈞睿","養殖1A","11",0],
-  ["B11413026","曾運霖","養殖1A","11",0],
-  ["B11413300","符凱澤","養殖1A","12",1],
-  ["B11413301","黎峻誠","養殖1A","12",0],
-  ["B11413045","梁峻瑋","養殖1A","12",0],
-  ["B11413062","洪偉翔","養殖1A","12",0],
-  ["B11413012","粘寓程","養殖1A","13",1],
-  ["B11413039","葉柏宏","養殖1A","13",0],
-  ["B11413038","趙柏瑜","養殖1A","13",0],
-  ["B11413052","張奕傑","養殖1A","13",0],
-  ["B11413034","洪紹茗","養殖1A","13",0],
-  ["B11413054","周星辰","養殖1A","14",1],
-  ["B11413040","陳永曦","養殖1A","14",0],
-  ["B11413037","李德瑞","養殖1A","14",0],
-  ["B11413047","藍政棋","養殖1A","14",0]
+  ["B11431005","林炳宏","環工1A","10",1],
+  ["B11431004","王郁雯","環工1A","10",0],
+  ["B11431034","吳祐廷","環工1A","10",0],
+  ["B11431006","顏宜甄","環工1A","10",0],
+  ["B11431030","林育禎","環工1A","10",0],
+  // 植醫1A（依報告順序）
+  ["B11427008","沈志忠","植醫1A","1",1],
+  ["B11427019","林哲如","植醫1A","1",0],
+  ["B11427023","莊宥紘","植醫1A","1",0],
+  ["B11427027","吳本祐","植醫1A","1",0],
+  ["B11427010","楊俊陞","植醫1A","2",1],
+  ["B11427034","莊宗哲","植醫1A","2",0],
+  ["B11427054","王品岳","植醫1A","2",0],
+  ["B11427012","張藝瀚","植醫1A","2",0],
+  ["B11427041","陳冠憲","植醫1A","2",0],
+  ["B11427003","曾詩芳","植醫1A","3",1],
+  ["B11427002","曾芷瑄","植醫1A","3",0],
+  ["B11427011","陳宣穎","植醫1A","3",0],
+  ["B11427006","李芷儀","植醫1A","4",1],
+  ["B11427014","林姿伶","植醫1A","4",0],
+  ["B11427022","郭慧禎","植醫1A","4",0],
+  ["B11427024","陳恆信","植醫1A","4",0],
+  ["B11427040","張芷涵","植醫1A","4",0],
+  ["B11427046","鄭順鍠","植醫1A","5",1],
+  ["B11427052","廖浩均","植醫1A","5",0],
+  ["B11427004","楊彥丞","植醫1A","5",0],
+  ["B11427049","陳守謙","植醫1A","5",0],
+  ["B11427051","鄭軒佑","植醫1A","5",0],
+  ["B11427007","郭宜恩","植醫1A","6",1],
+  ["B11427025","林芃","植醫1A","6",0],
+  ["B11427030","童莟淯","植醫1A","6",0],
+  ["B11427036","林翊威","植醫1A","7",1],
+  ["B11427001","鄭智豪","植醫1A","7",0],
+  ["B11427015","林冠霖","植醫1A","7",0],
+  ["B11427045","吳育翰","植醫1A","8",1],
+  ["B11427009","蔡備鈞","植醫1A","8",0],
+  ["B11427017","江鎧任","植醫1A","8",0],
+  ["B11427035","馬致遠","植醫1A","8",0],
+  ["B11427053","邱華漢","植醫1A","8",0],
+  ["B11427020","陳立恩","植醫1A","9",1],
+  ["B11427021","蔡韶軒","植醫1A","9",0],
+  ["B11427026","朱妡平","植醫1A","9",0],
+  ["B11427057","王思芸","植醫1A","9",0],
+  ["B11427032","陳中聖","植醫1A","10",1],
+  ["B11427029","葉俊瑋","植醫1A","10",0],
+  ["B11427018","黃玟銘","植醫1A","10",0],
+  ["B11427005","謝名閎","植醫1A","10",0],
+  ["B11427028","蔡承恩","植醫1A","10",0],
+  ["B11427031","楊辰熙","植醫1A","11",1],
+  ["B11427038","陳薈文","植醫1A","11",0],
+  ["B11427039","楊馥禎","植醫1A","11",0],
+  ["B11427048","吳依侖","植醫1A","11",0],
+  ["B11427056","林秀宸","植醫1A","11",0],
+  // 養殖1A（依報告順序）
+  ["B11413005","黃宥瑜","養殖1A","1",1],
+  ["B11413009","鄒任榤","養殖1A","1",0],
+  ["B11413053","江承佑","養殖1A","1",0],
+  ["B11413055","許紘寧","養殖1A","2",1],
+  ["B11413042","楊思嬅","養殖1A","2",0],
+  ["B11413032","楊艾倪","養殖1A","2",0],
+  ["B11413027","陳璿宇","養殖1A","2",0],
+  ["B11313150","張育誠","養殖1A","3",1],
+  ["B11413025","鄭宇希","養殖1A","3",0],
+  ["B11413023","王柔涵","養殖1A","3",0],
+  ["B11413051","張鈞睿","養殖1A","3",0],
+  ["B11413026","曾運霖","養殖1A","3",0],
+  ["B11413048","洪御勝","養殖1A","4",1],
+  ["B11413003","侯禹丞","養殖1A","4",0],
+  ["B11413006","黃奕筌","養殖1A","4",0],
+  ["B11413016","王裕翔","養殖1A","4",0],
+  ["B11413019","楊蕓慈","養殖1A","5",1],
+  ["B11413001","黃詩芳","養殖1A","5",0],
+  ["B11413014","呂亭儀","養殖1A","5",0],
+  ["B11413021","林彥妤","養殖1A","5",0],
+  ["B11413031","吳虹","養殖1A","5",0],
+  ["B11413002","林宜嫻","養殖1A","6",1],
+  ["B11413029","宋源智","養殖1A","6",0],
+  ["B11413011","林思錡","養殖1A","6",0],
+  ["B11413035","江權祐","養殖1A","6",0],
+  ["B11413054","周星辰","養殖1A","7",1],
+  ["B11413040","陳永曦","養殖1A","7",0],
+  ["B11413037","李德瑞","養殖1A","7",0],
+  ["B11413047","藍政棋","養殖1A","7",0],
+  ["B11413060","廖少鈞","養殖1A","8",1],
+  ["B11413010","陳季承","養殖1A","8",0],
+  ["B11413004","宋翔麟","養殖1A","8",0],
+  ["B11413020","陳宣諭","養殖1A","8",0],
+  ["B11413036","陳冠翰","養殖1A","9",1],
+  ["B11413008","蘇川仁","養殖1A","9",0],
+  ["B11413013","程立翔","養殖1A","9",0],
+  ["B11413017","游智煌","養殖1A","9",0],
+  ["B11413018","陳冠儒","養殖1A","9",0],
+  ["B11413300","符凱澤","養殖1A","10",1],
+  ["B11413301","黎峻誠","養殖1A","10",0],
+  ["B11413045","梁峻瑋","養殖1A","10",0],
+  ["B11413062","洪偉翔","養殖1A","10",0],
+  ["B11413024","莊才賢","養殖1A","11",1],
+  ["B11413061","黃柏綸","養殖1A","11",0],
+  ["B11413007","林昱宏","養殖1A","11",0],
+  ["B11413046","呂秉洋","養殖1A","11",0],
+  ["B11413057","盧致宥","養殖1A","11",0],
+  ["B11413012","粘寓程","養殖1A","12",1],
+  ["B11413039","葉柏宏","養殖1A","12",0],
+  ["B11413038","趙柏瑜","養殖1A","12",0],
+  ["B11413052","張奕傑","養殖1A","12",0],
+  ["B11413034","洪紹茗","養殖1A","12",0],
+  ["B11413050","林致輝","養殖1A","13",1],
+  ["B11413049","許均瑋","養殖1A","13",0],
+  ["B11413058","洪渤恩","養殖1A","13",0],
+  ["B11413030","莊仁杰","養殖1A","13",0],
+  ["B11413028","林修宏","養殖1A","13",0],
+  ["B11413022","賴允淳","養殖1A","14",1],
+  ["B11413015","曹豪軒","養殖1A","14",0],
+  ["B11413056","何秉權","養殖1A","14",0],
+  ["B11413044","軒豪駿","養殖1A","14",0],
+  ["B11413033","宋顗俊","養殖1A","14",0],
 ];
 
 /* ====== 核心邏輯(與 Node 測試同一份) ====== */
 /* ============================================================
-   核心邏輯(純函式)— 期末互評系統 v4
+   核心邏輯(純函式)— 期末互評系統 v5（以 v4 為基準重建）
    同一份程式碼同時用於 Node 測試與瀏覽器端,確保計算一致。
    ============================================================ */
 
 const WRITTEN_MAX = 5, ORAL_MAX = 5, TEACHER_MAX = 10, STUDENT_MAX = 10.5;
+const MIN_VALID_RATERS = 3; // 有效評分人數 < 此值 → 該組互評視為無效,不列入成績平均(可調)
+
+/* ====== 報告當天過濾設定（鍵＝報告順序組別） ======
+   有設報告日期的組:只採計「當天且截止時間前」送出的評分;報告前/後或逾時皆視為無效並排除。 */
+const PRESENTATION_DATES = {
+  // 6/18 報告：環工1–5、植醫1–5、養殖1–7
+  "環工1A_1":"2026-06-18","環工1A_2":"2026-06-18","環工1A_3":"2026-06-18","環工1A_4":"2026-06-18","環工1A_5":"2026-06-18",
+  "植醫1A_1":"2026-06-18","植醫1A_2":"2026-06-18","植醫1A_3":"2026-06-18","植醫1A_4":"2026-06-18","植醫1A_5":"2026-06-18",
+  "養殖1A_1":"2026-06-18","養殖1A_2":"2026-06-18","養殖1A_3":"2026-06-18","養殖1A_4":"2026-06-18","養殖1A_5":"2026-06-18","養殖1A_6":"2026-06-18","養殖1A_7":"2026-06-18",
+  // 6/25 報告：環工6–10、植醫6–11、養殖8–14
+  "環工1A_6":"2026-06-25","環工1A_7":"2026-06-25","環工1A_8":"2026-06-25","環工1A_9":"2026-06-25","環工1A_10":"2026-06-25",
+  "植醫1A_6":"2026-06-25","植醫1A_7":"2026-06-25","植醫1A_8":"2026-06-25","植醫1A_9":"2026-06-25","植醫1A_10":"2026-06-25","植醫1A_11":"2026-06-25",
+  "養殖1A_8":"2026-06-25","養殖1A_9":"2026-06-25","養殖1A_10":"2026-06-25","養殖1A_11":"2026-06-25","養殖1A_12":"2026-06-25","養殖1A_13":"2026-06-25","養殖1A_14":"2026-06-25",
+};
+function localYMD(d){ if(!d) return null; const y=d.getFullYear(),m=String(d.getMonth()+1).padStart(2,'0'),dd=String(d.getDate()).padStart(2,'0'); return `${y}-${m}-${dd}`; }
+function presentationDate(dept,gid){ return PRESENTATION_DATES[`${dept}_${gid}`] || null; }
+// 各報告日的「評分截止時間」(HH:MM,當地時間)。未設者預設當天 23:59(整個報告日有效)。
+// 例:把某日改成下午 5 點截止 → "2026-06-18":"17:00"
+const PRESENTATION_DEADLINE = {
+  // "2026-06-18":"17:00",
+  // "2026-06-25":"17:00",
+};
+function deadlineTimeFor(pd){ return PRESENTATION_DEADLINE[pd] || "23:59"; }
+// 報告日視窗:報告當天且未逾截止時間才開放;之前=尚未報告,之後/逾時=已截止
+function groupWindow(dept,gid){
+  const pd=presentationDate(dept,gid);
+  if(!pd) return "open";
+  const now=new Date();
+  const t=localYMD(now);
+  if(t<pd) return "before";
+  if(t>pd) return "after";
+  const [hh,mm]=deadlineTimeFor(pd).split(":").map(Number);
+  const dl=new Date(now); dl.setHours(hh,mm,59,999);
+  return now>dl ? "after" : "open";
+}
 
 function sanitizeId(id) {
   return String(id).trim().replace(/[\/.#$\[\]\s]/g, "_");
@@ -453,11 +492,28 @@ function buildRosterMap(raw) {
   return m;
 }
 
-// 單組統計;useTrimmed 控制 avg 是否採去極值
+// 單組統計;只採計「同班(本系)」評分者;useTrimmed 控制 avg 是否採去極值
 function getGroupStats(allRatings, dept, groupId, useTrimmed) {
-  const f = allRatings.filter(r => r.dept === dept && r.groupId === groupId);
+  const all = allRatings.filter(r => r.dept === dept && r.groupId === groupId);
+  // (1) 排除非本班同學的評分(評分者所屬科系 ≠ 被評組別科系)
+  const sameClass = all.filter(r => r.raterDept == null || r.raterDept === dept);
+  const crossClassDropped = all.length - sameClass.length;
+  // (2) 報告當天才算:報告前/後送出皆無效
+  const pd = presentationDate(dept, groupId);
+  let f = sameClass, invalidBefore = 0, invalidAfter = 0, droppedByDate = 0;
+  if (pd) {
+    const keep = [];
+    for (const r of sameClass) {
+      const ymd = r.timestamp ? localYMD(r.timestamp) : null;
+      if (ymd === pd) keep.push(r);
+      else if (ymd && ymd < pd) invalidBefore++;
+      else invalidAfter++;
+    }
+    droppedByDate = invalidBefore + invalidAfter;
+    f = keep;
+  }
   if (f.length === 0)
-    return { avg: null, rawAvg: null, trimmedAvg: null, count: 0, writtenAvg: null, oralAvg: null, bonusCount: 0 };
+    return { avg: null, rawAvg: null, trimmedAvg: null, count: 0, writtenAvg: null, oralAvg: null, bonusCount: 0, crossClassDropped, presentationDate: pd, droppedByDate, invalidBefore, invalidAfter };
   const totals = f.map(r => r.totalScore);
   const rawAvg = plainMean(totals);
   const trimmedAvg = trimmedMean(totals);
@@ -466,21 +522,29 @@ function getGroupStats(allRatings, dept, groupId, useTrimmed) {
   const bonusCount = f.filter(r => (r.bonus || 0) > 0).length;
   return {
     avg: useTrimmed ? trimmedAvg : rawAvg,
-    rawAvg, trimmedAvg, count: f.length, writtenAvg, oralAvg, bonusCount
+    rawAvg, trimmedAvg, count: f.length, writtenAvg, oralAvg, bonusCount, crossClassDropped, presentationDate: pd, droppedByDate, invalidBefore, invalidAfter
   };
 }
 
-// 加權:學生均 80% + 教師 20%;缺教師分時以學生均排序並標 pending
+// 加權:有效評分人數 < MIN_VALID_RATERS(預設3)→ 互評無效,不列入(不計分);≥ 門檻採 學生均(去極值)×80% + 教師×20%
 function computeRow(g, allRatings, teacherScores, useTrimmed) {
   const stats = getGroupStats(allRatings, g.dept, g.id, useTrimmed);
   const key = `${g.dept}_${g.id}`;
   const hasTeacher = teacherScores.has(key);
   const teacherScore = hasTeacher ? teacherScores.get(key) : null;
+  const invalidFew = stats.count > 0 && stats.count < MIN_VALID_RATERS; // 有效評分人數不足
   let finalScore = null, rankKey = -1, pending = false;
-  if (stats.avg !== null && hasTeacher) { finalScore = stats.avg * 0.8 + teacherScore * 0.2; rankKey = finalScore; }
-  else if (stats.avg !== null) { rankKey = stats.avg; pending = true; }
-  else if (hasTeacher) { rankKey = teacherScore; pending = true; }
-  return { dept: g.dept, id: g.id, title: g.title, stats, hasTeacher, teacherScore, finalScore, rankKey, pending };
+  if (invalidFew) {
+    // 互評無效,不列入成績平均(不採計,亦不打 0)
+    finalScore = null; rankKey = -1; pending = false;
+  } else if (stats.avg !== null && hasTeacher) {
+    finalScore = stats.avg * 0.8 + teacherScore * 0.2; rankKey = finalScore;
+  } else if (stats.avg !== null) {
+    rankKey = stats.avg; pending = true;
+  } else if (hasTeacher) {
+    rankKey = teacherScore; pending = true;
+  }
+  return { dept: g.dept, id: g.id, title: g.title, stats, hasTeacher, teacherScore, finalScore, rankKey, pending, invalidFew };
 }
 
 function buildRows(groupsData, allRatings, teacherScores, useTrimmed) {
@@ -630,6 +694,10 @@ async function submitScore(dept,gid,written,oral,bonus){
   if(!authReady||!currentUser){ alert("系統尚未連線,請稍候再試。"); return false; }
   if(!currentStudentId){ alert("請先設定學號(須在名單內)。"); return false; }
   if(!scoringOpen){ alert("評分已截止,無法再送出。"); return false; }
+  if(DEPTS.includes(myDept)&&dept!==myDept){ alert("只能評本班(同系)的組別。"); return false; }
+  const win=groupWindow(dept,gid);
+  if(win==="before"){ const pd=presentationDate(dept,gid); alert(`此組尚未報告,${pd} 當天才開放評分。`); return false; }
+  if(win==="after"){ const pd=presentationDate(dept,gid); alert(`此組評分已截止(報告日 ${pd} 已過)。`); return false; }
   if(isMyGroup(dept,gid)){ alert("不可對自己所屬的組別評分。"); return false; }
   if(hasUserVoted(dept,gid)){ alert("你(此學號)已對這組評過分了!每人每組限一次。"); return false; }
   const sid=sanitizeId(currentStudentId), total=written+oral+bonus;
@@ -658,9 +726,10 @@ function listenFirestore(){
   if(configUnsub){configUnsub();configUnsub=null;}
   ratingsUnsub=onSnapshot(collection(db,"ratings"),snap=>{
     allRatings=[];
-    snap.forEach(d=>{const x=d.data();allRatings.push({
-      studentKey:x.studentKey||sanitizeId(x.studentId||x.uid||""),
+    snap.forEach(d=>{const x=d.data();const _sk=x.studentKey||sanitizeId(x.studentId||x.uid||"");const _rd=rosterMap.get(_sk);allRatings.push({
+      studentKey:_sk,
       studentId:x.studentId||"", studentName:x.studentName||"",
+      raterDept:_rd?_rd.dept:null,
       dept:x.dept, groupId:x.groupId, written:x.written, oral:x.oral, bonus:x.bonus,
       totalScore:x.totalScore, timestamp:x.timestamp&&x.timestamp.toDate?x.timestamp.toDate():null
     });});
@@ -699,23 +768,58 @@ function refreshScoreState(){
 /* ====== 學生區 ====== */
 function renderDeptTabs(){
   const emoji=d=>d==="環工1A"?"🌍":d==="植醫1A"?"🌱":"🐟";
-  deptTabsDiv.innerHTML=DEPTS.map(d=>`<button class="tab ${d===currentDept?'active':''}" data-dept="${escapeHtml(d)}">${emoji(d)} ${escapeHtml(d)}</button>`).join("");
-  deptTabsDiv.querySelectorAll(".tab").forEach(b=>b.addEventListener("click",()=>{currentDept=b.dataset.dept;renderDeptTabs();renderStudentCards();}));
+  const lockToOwn = !!currentStudentId && DEPTS.includes(myDept); // 學生只能評本班
+  deptTabsDiv.innerHTML=DEPTS.map(d=>{
+    const isOther = lockToOwn && d!==myDept;
+    return `<button class="tab ${d===currentDept?'active':''}" data-dept="${escapeHtml(d)}" ${isOther?'disabled title="非本班，無法評分" style="opacity:.45;cursor:not-allowed;"':''}>${emoji(d)} ${escapeHtml(d)}${isOther?'（非本班）':''}</button>`;
+  }).join("");
+  deptTabsDiv.querySelectorAll(".tab:not([disabled])").forEach(b=>b.addEventListener("click",()=>{currentDept=b.dataset.dept;renderDeptTabs();renderStudentCards();}));
 }
 function renderStudentCards(){
+  // 學生個人進度摘要:本班(同系)應評組別中,已評／待評清單
+  (function(){
+    const box=$("myProgress"); if(!box) return;
+    if(!currentStudentId||!DEPTS.includes(myDept)){ box.innerHTML=""; return; }
+    const peers=groupsData.filter(g=>g.dept===myDept && g.id!==myGroup);
+    const done=[], todo=[];
+    peers.forEach(g=>{
+      const win=groupWindow(g.dept,g.id);
+      const item={id:g.id,title:g.title,win};
+      if(hasUserVoted(g.dept,g.id)) done.push(item); else todo.push(item);
+    });
+    const byId=(a,b)=>(+a.id)-(+b.id);
+    done.sort(byId); todo.sort(byId);
+    const tag=w=> w==="open"?'<span style="color:var(--green-d);font-weight:700;">開放中</span>'
+                 : w==="before"?'<span style="color:var(--muted);">尚未報告</span>'
+                 : '<span class="warn">已截止</span>';
+    const chip=(g,withTag)=>`<span class="chip" style="margin:2px 4px 2px 0;">第${escapeHtml(g.id)}組 ${escapeHtml(g.title)}${withTag?'・'+tag(g.win):''}</span>`;
+    box.innerHTML=`<div style="background:var(--soft);border-radius:16px;padding:12px 16px;margin-bottom:12px;">
+      <div style="font-weight:800;color:var(--ink);margin-bottom:6px;">📋 ${escapeHtml(myName)} 的評分進度（本班 ${escapeHtml(myDept)}）：已評 ${done.length} / 應評 ${peers.length}</div>
+      <div style="margin-bottom:6px;"><span style="font-weight:700;color:var(--green-d);">✅ 已評分（${done.length}）：</span>${done.length?done.map(g=>chip(g,false)).join(""):'<span style="color:var(--muted);">尚無</span>'}</div>
+      <div><span style="font-weight:700;color:var(--coral);">⏳ 待評分（${todo.length}）：</span>${todo.length?todo.map(g=>chip(g,true)).join(""):'<span style="color:var(--green-d);font-weight:700;">全部完成 🎉</span>'}</div>
+    </div>`;
+  })();
   const groups=groupsData.filter(g=>g.dept===currentDept);
   cardsContainer.innerHTML=groups.map(g=>{
     const voted=hasUserVoted(g.dept,g.id), mine=isMyGroup(g.dept,g.id);
     const st=getGroupStats(allRatings,g.dept,g.id,false); // 學生端一律看一般均(且僅截止後)
     let avgTxt, avgCls="voted-avg";
-    if(scoringOpen){ avgTxt = st.count>0?`目前 ${st.count} 人已評・平均截止後公布`:"尚無人評分"; avgCls+=" hidden-avg"; }
-    else { avgTxt = st.rawAvg!==null?`${st.count} 人評分・平均 ${st.rawAvg.toFixed(2)} / 10.5`:"無人評分"; }
+    if(scoringOpen){ avgTxt = st.count>0?`✅ 已有同學評分・平均截止後公布`:"尚無人評分"; avgCls+=" hidden-avg"; }
+    else { avgTxt = st.rawAvg!==null?`平均 ${st.rawAvg.toFixed(2)} / 10.5`:"無人評分"; }
     const mem=(membersOf[`${g.dept}_${g.id}`]||[]);
     const memTxt=mem.length?`組員：`+mem.map(m=>`${m.leader?'<b>'+escapeHtml(m.name)+'(組長)</b>':escapeHtml(m.name)}`).join("、"):"";
     const lockedByClose=!scoringOpen;
-    const disabled=voted||mine||lockedByClose||!currentStudentId;
+    const otherClass=!!currentStudentId&&DEPTS.includes(myDept)&&g.dept!==myDept; // 非本班 → 無效
+    const pd=presentationDate(g.dept,g.id);
+    const win=groupWindow(g.dept,g.id);
+    const notYet=win==="before";          // 尚未報告
+    const closedByDate=win==="after";     // 報告日已過 → 截止
+    const disabled=voted||mine||lockedByClose||!currentStudentId||otherClass||notYet||closedByDate;
     let label="📤 送出評分", cls="card";
-    if(mine){label="🚫 本組(不可自評)";cls+=" mine";}
+    if(otherClass){label="🚫 非本班（無效）";cls+=" locked";}
+    else if(mine){label="🚫 本組(不可自評)";cls+=" mine";}
+    else if(notYet){label=`🔒 尚未報告（${pd} 開放）`;cls+=" locked";}
+    else if(closedByDate){label=`🔒 評分已截止（${pd} 報告日已過）`;cls+=" locked";}
     else if(voted){label="✓ 已評分";}
     else if(lockedByClose){label="🔒 評分已截止";cls+=" locked";}
     else if(!currentStudentId){label="請先設定學號";}
@@ -765,7 +869,7 @@ function renderRankTable(){
     const rankable=!r.pending&&r.finalScore!==null;
     const top=(rankable&&i<3)?'top3':'';
     const badge=i===0?'g1':i===1?'g2':i===2?'g3':'';
-    const finalCell=r.finalScore!==null?`<strong>${r.finalScore.toFixed(2)}</strong>`:(r.pending?`<span class="pending">待教師評分</span>`:'—');
+    const finalCell=r.invalidFew?`<span class="warn">人數不足·不列入</span>`:(r.finalScore!==null?`<strong>${r.finalScore.toFixed(2)}</strong>`:(r.pending?`<span class="pending">待教師評分</span>`:'—'));
     html+=`<tr class="clickable ${top}" data-dept="${escapeHtml(r.dept)}" data-id="${escapeHtml(r.id)}">
       <td><span class="rank-badge ${badge}">${i+1}</span></td>
       <td>${escapeHtml(r.dept)}</td><td>第${escapeHtml(r.id)}組</td>
@@ -775,7 +879,7 @@ function renderRankTable(){
       <td>${r.stats.bonusCount}</td>
       <td>${r.stats.avg!==null?r.stats.avg.toFixed(2):'無'}</td>
       <td><input type="number" step="0.5" min="0" max="10" class="teacher-score-input" data-dept="${escapeHtml(r.dept)}" data-id="${escapeHtml(r.id)}" value="${r.hasTeacher?r.teacherScore:''}" placeholder="0~10" onclick="event.stopPropagation()"></td>
-      <td>${finalCell}</td><td>${r.stats.count}</td></tr>`;
+      <td>${finalCell}</td><td>${r.stats.count}${r.stats.count>0&&r.stats.count<MIN_VALID_RATERS?'<br><small class="warn">＜3·無效</small>':''}${r.stats.crossClassDropped?`<br><small class="warn">非本班剔${r.stats.crossClassDropped}</small>`:''}${r.stats.droppedByDate?`<br><small class="warn">非當天剔${r.stats.droppedByDate}${r.stats.invalidBefore?`(報告前${r.stats.invalidBefore})`:''}</small>`:''}</td></tr>`;
   });
   html+=`</tbody></table>`;
   rankContainer.innerHTML=html;
@@ -802,23 +906,37 @@ function openDrillDown(dept,gid){
     .sort((a,b)=>b.totalScore-a.totalScore);
   $("modalTitle").innerText=`📊 ${dept} 第${gid}組 — ${titleOf(dept,gid)}`;
   const st=getGroupStats(allRatings,dept,gid,useTrimmed);
+  const pd=presentationDate(dept,gid);
+  const zeroNote = (st.count>0&&st.count<MIN_VALID_RATERS) ? ' ｜ <strong class="warn">有效評分人數 ＜3,該組互評無效·不列入</strong>' : '';
+  const dateNote = pd ? `（限 ${pd} 當天）` : '';
   $("modalSub").innerHTML=list.length
-    ? `評分人數 ${st.count} ｜ 一般平均 ${st.rawAvg.toFixed(2)} ｜ 去極值平均 ${st.trimmedAvg.toFixed(2)}（目前排名採${useTrimmed?'去極值':'一般'}）`
-    : "目前尚無人評分。";
+    ? `有效評分人數 ${st.count}${dateNote}${st.crossClassDropped?` ｜ 排除非本班 ${st.crossClassDropped} 筆`:''}${st.droppedByDate?` ｜ 排除非當天 ${st.droppedByDate} 筆`:''} ｜ 一般均 ${st.rawAvg!==null?st.rawAvg.toFixed(2):'—'} ｜ 去極值均 ${st.trimmedAvg!==null?st.trimmedAvg.toFixed(2):'—'}${zeroNote}`
+    : (pd?`設定 ${pd} 當天報告;目前無有效評分。`:"目前尚無人評分。");
   if(!list.length){ $("modalBody").innerHTML=`<p style="color:var(--muted);">—</p>`; }
   else{
-    const max=Math.max(...list.map(r=>r.totalScore)), min=Math.min(...list.map(r=>r.totalScore));
+    const valid=list.filter(r=>(r.raterDept==null||r.raterDept===dept)&&(!pd||(r.timestamp&&localYMD(r.timestamp)===pd)));
+    const max=valid.length?Math.max(...valid.map(r=>r.totalScore)):null, min=valid.length?Math.min(...valid.map(r=>r.totalScore)):null;
     let h=`<table class="tbl"><thead><tr><th>#</th><th>評分者</th><th>學號</th><th>書面</th><th>上台</th><th>加分</th><th>總分</th><th>時間</th></tr></thead><tbody>`;
     list.forEach((r,i)=>{
       const nm=r.studentName||(rosterMap.get(r.studentKey)?rosterMap.get(r.studentKey).name:"—");
-      const extreme=(useTrimmed&&list.length>=4&&(r.totalScore===max||r.totalScore===min))?'style="background:#fff2ee;"':'';
+      const cross=r.raterDept!=null&&r.raterDept!==dept;
+      const ymd=r.timestamp?localYMD(r.timestamp):null;
+      const offDate=pd&&ymd!==pd;
+      const before=offDate&&ymd&&ymd<pd;
+      const invalid=cross||offDate;
+      let tag='';
+      if(cross) tag=` <span class="missing-tag">非本班(${escapeHtml(r.raterDept||'')})</span>`;
+      else if(offDate) tag=` <span class="missing-tag">非當天·${before?'報告前':'報告後'}</span>`;
+      const extreme=(!invalid&&useTrimmed&&valid.length>=4&&(r.totalScore===max||r.totalScore===min))?'background:#fff2ee;':'';
+      const rowStyle=invalid?'opacity:.45;text-decoration:line-through;':extreme;
       const t=r.timestamp?`${r.timestamp.getMonth()+1}/${r.timestamp.getDate()} ${String(r.timestamp.getHours()).padStart(2,'0')}:${String(r.timestamp.getMinutes()).padStart(2,'0')}`:'—';
-      h+=`<tr ${extreme}><td>${i+1}</td><td>${escapeHtml(nm)}</td><td>${escapeHtml(r.studentId||r.studentKey)}</td>
+      h+=`<tr ${rowStyle?`style="${rowStyle}"`:''}><td>${i+1}</td><td>${escapeHtml(nm)}${tag}</td><td>${escapeHtml(r.studentId||r.studentKey)}</td>
         <td>${(r.written??'—')}</td><td>${(r.oral??'—')}</td><td>${(r.bonus?'+'+r.bonus:'0')}</td>
         <td><strong>${r.totalScore.toFixed(1)}</strong></td><td>${t}</td></tr>`;
     });
     h+=`</tbody></table>`;
-    if(useTrimmed&&list.length>=4) h+=`<p style="font-size:.74rem;color:var(--coral);margin-top:8px;">淡紅底：去極值計分時被剔除的最高／最低分。</p>`;
+    if(list.some(r=>(r.raterDept!=null&&r.raterDept!==dept)||(pd&&(r.timestamp?localYMD(r.timestamp):null)!==pd))) h+=`<p style="font-size:.74rem;color:var(--coral);margin-top:8px;">劃線列＝非本班或非報告當天評分,視為無效,不列入計分。</p>`;
+    if(useTrimmed&&valid.length>=4) h+=`<p style="font-size:.74rem;color:var(--coral);margin-top:4px;">淡紅底:去極值計分時被剔除的最高／最低分。</p>`;
     $("modalBody").innerHTML=h;
   }
   $("modalMask").classList.add("show");
@@ -847,7 +965,17 @@ function renderProgress(){
     });
     hh+=`</tbody></table>`;
   }
-  $("heatContainer").innerHTML=hh;
+  // 各組評分狀態(已評/未評組別名單;以「有效評分(本班+當天)」判定)
+  let gs=`<h4 style="margin:6px 0 10px;">✅ 各組評分狀態（已評／未評組別）</h4>`;
+  for(const dept of DEPTS){
+    const gl=groupsData.filter(g=>g.dept===dept).map(g=>({g,c:getGroupStats(allRatings,g.dept,g.id,useTrimmed).count}));
+    const rated=gl.filter(x=>x.c>0), unrated=gl.filter(x=>x.c===0);
+    const chip=(x)=>`<span class="chip" style="margin:2px 4px 2px 0;">第${escapeHtml(x.g.id)}組 ${escapeHtml(x.g.title)}</span>`;
+    gs+=`<div style="font-weight:800;margin:10px 0 6px;color:var(--green-d);">${escapeHtml(dept)}（已評 ${rated.length}／未評 ${unrated.length}）</div>
+      <div style="margin-bottom:4px;"><span style="font-weight:700;color:var(--green-d);">已評分：</span>${rated.length?rated.map(x=>chip(x)).join(""):'<span style="color:var(--muted);">無</span>'}</div>
+      <div style="margin-bottom:8px;"><span style="font-weight:700;color:var(--coral);">未評分：</span>${unrated.length?unrated.map(x=>chip(x)).join(""):'<span style="color:var(--green-d);font-weight:700;">全數已評</span>'}</div>`;
+  }
+  $("heatContainer").innerHTML=gs+`<h4 style="margin:14px 0 8px;">🔥 各組收件熱度</h4>`+hh;
   // 未完成名單
   let uu="";
   for(const dept of DEPTS){
@@ -908,9 +1036,13 @@ function rowsForExport(){
     "學生均(去極值)":r.stats.trimmedAvg!==null?+r.stats.trimmedAvg.toFixed(2):"",
     採用均:r.stats.avg!==null?+r.stats.avg.toFixed(2):"",
     "教師(0~10)":r.hasTeacher?r.teacherScore:"未評",
-    加權總分:r.finalScore!==null?+r.finalScore.toFixed(2):"待教師",
-    評分人數:r.stats.count,
-    狀態:r.finalScore!==null?"完整":(r.pending?"待教師評分":"無資料"),
+    加權總分:r.invalidFew?"人數不足·不列入":(r.finalScore!==null?+r.finalScore.toFixed(2):"待教師"),
+    有效評分人數:r.stats.count,
+    非本班剔除:r.stats.crossClassDropped||0,
+    報告日期:r.stats.presentationDate||"",
+    非當天無效:r.stats.droppedByDate||0,
+    報告前無效:r.stats.invalidBefore||0,
+    狀態:r.invalidFew?"人數不足·不列入":(r.finalScore!==null?"完整":(r.pending?"待教師評分":"無資料")),
     _dept:r.dept
   }));
 }
