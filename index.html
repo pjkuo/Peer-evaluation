@@ -44,6 +44,29 @@ body{background:var(--paper);color:var(--ink);padding:18px;line-height:1.5;}
 .chip.wait{background:#fff8e6;color:#9a7414;}
 .statusbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;background:var(--card);border-radius:18px;padding:12px 18px;margin-bottom:18px;box-shadow:0 2px 10px rgba(0,0,0,.04);border-left:6px solid var(--green);}
 .statusbar.closed{border-left-color:var(--coral);}
+.statusbar.forced{border-left-color:var(--amber);background:#fffdf4;}
+.chip.forced{background:#fff3d6;color:#8a5a00;}
+/* 教師評分控制台 */
+.ctrl-panel{position:relative;background:linear-gradient(135deg,#fbfdfb,#f0f6f2);border:1.5px solid var(--line);border-radius:18px;padding:16px 18px;margin-bottom:16px;box-shadow:0 2px 12px rgba(0,0,0,.05);}
+.ctrl-panel h3{font-size:1rem;display:flex;align-items:center;gap:8px;margin-bottom:4px;}
+.ctrl-panel .ctrl-sub{font-size:.78rem;color:var(--muted);margin-bottom:14px;}
+.ctrl-state{font-size:.9rem;font-weight:800;padding:6px 14px;border-radius:30px;display:inline-block;margin-bottom:14px;}
+.ctrl-state.auto{background:#e8f5ee;color:var(--green-d);}
+.ctrl-state.forced{background:#fff3d6;color:#8a5a00;}
+.ctrl-state.closed{background:#fff2ee;color:var(--coral);}
+.ctrl-btns{display:flex;flex-wrap:wrap;gap:10px;}
+.ctrl-btn{flex:1;min-width:180px;border:2px solid var(--line);background:#fff;border-radius:16px;padding:12px 14px;text-align:left;cursor:pointer;transition:transform .08s,box-shadow .15s,border-color .15s;}
+.ctrl-btn:hover{transform:translateY(-1px);box-shadow:0 4px 12px rgba(0,0,0,.07);}
+.ctrl-btn:active{transform:translateY(1px);}
+.ctrl-btn .t{font-weight:800;font-size:.95rem;display:block;}
+.ctrl-btn .d{font-size:.74rem;color:var(--muted);display:block;margin-top:3px;line-height:1.4;}
+.ctrl-btn.sel-auto.on{border-color:var(--green);background:#eef8f1;}
+.ctrl-btn.sel-forced.on{border-color:var(--amber);background:#fff8e6;}
+.ctrl-btn.sel-closed.on{border-color:var(--coral);background:#fff2ee;}
+.ctrl-btn:disabled{opacity:.5;cursor:not-allowed;transform:none;box-shadow:none;}
+.ctrl-lock{position:absolute;inset:0;background:rgba(243,247,244,.82);border-radius:18px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;font-weight:700;color:var(--ink);backdrop-filter:blur(1.5px);z-index:3;}
+.ctrl-lock .sub{font-size:.78rem;font-weight:500;color:var(--muted);}
+.ctrl-lock.hidden{display:none;}
 .role-switch{display:flex;justify-content:center;gap:14px;margin-bottom:18px;}
 .role-btn{background:#fff;border:2px solid var(--ink);padding:9px 26px;border-radius:40px;font-weight:800;cursor:pointer;font-size:.95rem;}
 .role-btn.active{background:var(--ink);color:#fff;}
@@ -151,8 +174,27 @@ table.tbl tr.clickable:hover{background:#f0f7f2;}
   <!-- 教師儀表板 -->
   <div id="dashboardPanel" class="dashboard">
     <div class="panel">
+      <div class="ctrl-panel" id="ctrlPanel">
+        <div class="ctrl-lock hidden" id="ctrlLock">🔒 評分控制台已鎖定<span class="sub">需教師密碼登入後才可操作</span></div>
+        <h3>🎛️ 評分控制台</h3>
+        <p class="ctrl-sub">強制啟動／關閉全班評分；設定會即時同步至所有學生裝置（雲端 config）。</p>
+        <span class="ctrl-state auto" id="ctrlState">目前狀態：載入中…</span>
+        <div class="ctrl-btns">
+          <button class="ctrl-btn sel-auto" id="ctrlAutoBtn">
+            <span class="t">🟢 一般模式（依日期）</span>
+            <span class="d">遵守報告日期視窗，僅報告當天、未逾截止時間才可評分</span>
+          </button>
+          <button class="ctrl-btn sel-forced" id="ctrlForceBtn">
+            <span class="t">⚡ 強制開放（覆寫日期）</span>
+            <span class="d">不分當天，全班所有組別立即開放，可供補評／延期評分</span>
+          </button>
+          <button class="ctrl-btn sel-closed" id="ctrlCloseBtn">
+            <span class="t">🔒 強制截止（全鎖）</span>
+            <span class="d">立即鎖定全部評分，學生無法再送出，平均分公布</span>
+          </button>
+        </div>
+      </div>
       <div class="toolbar">
-        <button id="toggleScoringBtn" class="btn btn-amber">🔓 目前：開放評分（點此截止）</button>
         <span class="chip">計分方式</span>
         <span class="seg" id="meanSeg">
           <button data-mode="trim" class="on">去極值平均</button>
@@ -633,7 +675,8 @@ let myDept = "", myGroup = "", myName = "";
 let currentUser = null, authReady = false, isTeacherAuthed = false;
 let allRatings = [];
 let teacherScores = new Map();
-let scoringOpen = true;          // 由 config 同步
+let scoringOpen = true;          // 由 config 同步：總開關（false=強制截止）
+let windowOverride = false;      // 由 config 同步：true=強制開放並覆寫報告日期視窗
 let useTrimmed = true;           // 教師端計分方式
 let activeSub = "rank";
 let barChart = null, radarChart = null;
@@ -696,8 +739,10 @@ async function submitScore(dept,gid,written,oral,bonus){
   if(!scoringOpen){ alert("評分已截止,無法再送出。"); return false; }
   if(DEPTS.includes(myDept)&&dept!==myDept){ alert("只能評本班(同系)的組別。"); return false; }
   const win=groupWindow(dept,gid);
-  if(win==="before"){ const pd=presentationDate(dept,gid); alert(`此組尚未報告,${pd} 當天才開放評分。`); return false; }
-  if(win==="after"){ const pd=presentationDate(dept,gid); alert(`此組評分已截止(報告日 ${pd} 已過)。`); return false; }
+  if(!windowOverride){
+    if(win==="before"){ const pd=presentationDate(dept,gid); alert(`此組尚未報告,${pd} 當天才開放評分。`); return false; }
+    if(win==="after"){ const pd=presentationDate(dept,gid); alert(`此組評分已截止(報告日 ${pd} 已過)。`); return false; }
+  }
   if(isMyGroup(dept,gid)){ alert("不可對自己所屬的組別評分。"); return false; }
   if(hasUserVoted(dept,gid)){ alert("你(此學號)已對這組評過分了!每人每組限一次。"); return false; }
   const sid=sanitizeId(currentStudentId), total=written+oral+bonus;
@@ -714,9 +759,20 @@ async function saveTeacherScore(dept,gid,score){
   try{ await setDoc(doc(db,"teacherScores",`teacher_${dept}_${gid}`),{dept,groupId:gid,score,timestamp:new Date()},{merge:true}); }
   catch(err){ console.error(err); alert("教師評分儲存失敗:"+err.message+permHint(err)); }
 }
-async function setScoringOpen(open){
-  try{ await setDoc(doc(db,"config","settings"),{scoringOpen:open,updatedAt:new Date()},{merge:true}); }
-  catch(err){ console.error(err); alert("切換評分狀態失敗:"+err.message+permHint(err)); }
+// 教師三態控制 → 即時同步至雲端 config，全班生效
+// mode: "auto"(依報告日期) | "forceOpen"(覆寫日期強制開放) | "forceClosed"(全鎖)
+async function setScoringState(mode){
+  if(!isTeacherAuthed){ alert("請先以教師密碼登入後再操作。"); return; }
+  let so=true, wo=false;
+  if(mode==="auto"){ so=true; wo=false; }
+  else if(mode==="forceOpen"){ so=true; wo=true; }
+  else if(mode==="forceClosed"){ so=false; wo=false; }
+  else return;
+  if(mode==="forceOpen" && !confirm("⚠️ 「強制開放」將覆寫『報告當天才可評』的日期限制，全班所有組別立即開放，可供補評／延期評分。\n（非報告當天送出的評分仍以實際時間戳記如實記錄。）\n\n確定切換?")) return;
+  if(mode==="forceClosed" && !confirm("確定要「強制截止」全部評分?學生將立即無法再送出。")) return;
+  try{
+    await setDoc(doc(db,"config","settings"),{scoringOpen:so,windowOverride:wo,updatedAt:new Date()},{merge:true});
+  }catch(err){ console.error(err); alert("切換評分狀態失敗:"+err.message+permHint(err)); }
 }
 
 /* ====== 同步 ====== */
@@ -746,6 +802,7 @@ function listenFirestore(){
   configUnsub=onSnapshot(doc(db,"config","settings"),snap=>{
     const d=snap.data();
     scoringOpen = d ? (d.scoringOpen!==false) : true;
+    windowOverride = d ? (d.windowOverride===true) : false;
     refreshScoreState();
     if(studentPanel.style.display!=="none") renderStudentCards();
     if(dashboardPanel.style.display!=="none") renderDashboard();
@@ -753,16 +810,37 @@ function listenFirestore(){
 }
 function forceRefresh(){ listenFirestore(); alert("已從雲端重新同步。"); }
 function refreshScoreState(){
-  const chip=$("scoreStateChip"), note=$("revealNote"), sbar=$("statusBar"), tbtn=$("toggleScoringBtn");
-  if(scoringOpen){
-    chip.className="chip ok"; chip.innerText="🔓 評分開放中"; sbar.classList.remove("closed");
-    note.innerText="評分進行中,各組即時平均分將於截止後公布。";
-    if(tbtn){tbtn.className="btn btn-amber";tbtn.innerText="🔓 目前:開放評分(點此截止)";}
+  const chip=$("scoreStateChip"), note=$("revealNote"), sbar=$("statusBar");
+  // 目前模式：總開關關閉=強制截止;否則 windowOverride 決定 強制開放/一般
+  const mode = !scoringOpen ? "forceClosed" : (windowOverride ? "forceOpen" : "auto");
+  sbar.classList.remove("closed","forced");
+  if(mode==="auto"){
+    chip.className="chip ok"; chip.innerText="🔓 評分開放中（依報告日）";
+    note.innerText="評分進行中,各組於報告當天開放;即時平均分將於截止後公布。";
+  }else if(mode==="forceOpen"){
+    chip.className="chip forced"; chip.innerText="⚡ 強制開放中（不分當天）"; sbar.classList.add("forced");
+    note.innerText="教師已強制開放,全班所有組別不分報告日皆可評分(補評模式)。";
   }else{
     chip.className="chip warn"; chip.innerText="🔒 評分已截止"; sbar.classList.add("closed");
     note.innerText="評分已截止並鎖定,平均分已公布。";
-    if(tbtn){tbtn.className="btn btn-green";tbtn.innerText="🔒 目前:已截止(點此重新開放)";}
   }
+  // 控制台狀態列 + 按鈕高亮
+  const stEl=$("ctrlState");
+  if(stEl){
+    stEl.className="ctrl-state "+(mode==="auto"?"auto":mode==="forceOpen"?"forced":"closed");
+    stEl.innerText="目前狀態："+(mode==="auto"?"🟢 一般模式（依報告日期）":mode==="forceOpen"?"⚡ 強制開放（覆寫日期）":"🔒 強制截止（全鎖）");
+  }
+  const aB=$("ctrlAutoBtn"), fB=$("ctrlForceBtn"), cB=$("ctrlCloseBtn");
+  if(aB) aB.classList.toggle("on",mode==="auto");
+  if(fB) fB.classList.toggle("on",mode==="forceOpen");
+  if(cB) cB.classList.toggle("on",mode==="forceClosed");
+  updateCtrlLock();
+}
+// 控制台密碼鎖定:未以教師密碼登入時鎖定按鈕並顯示遮罩
+function updateCtrlLock(){
+  const lock=$("ctrlLock");
+  if(lock) lock.classList.toggle("hidden",!!isTeacherAuthed);
+  ["ctrlAutoBtn","ctrlForceBtn","ctrlCloseBtn"].forEach(id=>{const b=$(id);if(b)b.disabled=!isTeacherAuthed;});
 }
 
 /* ====== 學生區 ====== */
@@ -812,8 +890,9 @@ function renderStudentCards(){
     const otherClass=!!currentStudentId&&DEPTS.includes(myDept)&&g.dept!==myDept; // 非本班 → 無效
     const pd=presentationDate(g.dept,g.id);
     const win=groupWindow(g.dept,g.id);
-    const notYet=win==="before";          // 尚未報告
-    const closedByDate=win==="after";     // 報告日已過 → 截止
+    const notYet=!windowOverride && win==="before";          // 尚未報告（強制開放時放行）
+    const closedByDate=!windowOverride && win==="after";     // 報告日已過（強制開放時放行）
+    const forcedOpen=windowOverride && (win==="before"||win==="after"); // 由教師強制開放放行
     const disabled=voted||mine||lockedByClose||!currentStudentId||otherClass||notYet||closedByDate;
     let label="📤 送出評分", cls="card";
     if(otherClass){label="🚫 非本班（無效）";cls+=" locked";}
@@ -823,6 +902,7 @@ function renderStudentCards(){
     else if(voted){label="✓ 已評分";}
     else if(lockedByClose){label="🔒 評分已截止";cls+=" locked";}
     else if(!currentStudentId){label="請先設定學號";}
+    else if(forcedOpen){label="⚡ 送出評分（教師強制開放）";}
     return `<div class="${cls}">
       <div class="group-name">📌 第 ${escapeHtml(g.id)} 組</div>
       <div class="group-topic">${escapeHtml(g.title)}</div>
@@ -1108,7 +1188,7 @@ async function switchToTeacher(){
     studentPanel.style.display="none"; dashboardPanel.style.display="block";
     $("studentRoleBtn").classList.remove("active"); $("dashboardRoleBtn").classList.add("active");
     connChip.className="chip ok"; connChip.innerText="✅ 教師已登入";
-    renderDashboard();
+    renderDashboard(); updateCtrlLock();
   }catch(err){
     console.error(err); const c=err&&err.code?err.code:"";
     let m="教師登入失敗:"+(err&&err.message?err.message:err);
@@ -1121,6 +1201,7 @@ async function switchToStudent(){
   if(isTeacherAuthed){ try{await signOut(auth);await signInAnonymously(auth);}catch(e){console.error(e);} isTeacherAuthed=false; }
   studentPanel.style.display="block"; dashboardPanel.style.display="none";
   $("dashboardRoleBtn").classList.remove("active"); $("studentRoleBtn").classList.add("active");
+  updateCtrlLock();
   renderStudentCards();
 }
 
@@ -1165,7 +1246,9 @@ function initUI(){
   $("studentRoleBtn").addEventListener("click",switchToStudent);
   $("dashboardRoleBtn").addEventListener("click",switchToTeacher);
   $("refreshBtn").addEventListener("click",forceRefresh);
-  $("toggleScoringBtn").addEventListener("click",()=>{ if(!isTeacherAuthed){alert("請先以教師身分登入。");return;} setScoringOpen(!scoringOpen); });
+  $("ctrlAutoBtn").addEventListener("click",()=>setScoringState("auto"));
+  $("ctrlForceBtn").addEventListener("click",()=>setScoringState("forceOpen"));
+  $("ctrlCloseBtn").addEventListener("click",()=>setScoringState("forceClosed"));
   $("exportXlsxBtn").addEventListener("click",exportXlsx);
   $("exportCsvBtn").addEventListener("click",exportCsv);
   $("clearAllDataBtn").addEventListener("click",clearAllData);
