@@ -153,6 +153,7 @@ table.tbl tr.clickable:hover{background:#f0f7f2;}
   <div class="statusbar" id="statusBar">
     <span id="scoreStateChip" class="chip ok">🔓 評分開放中</span>
     <span id="revealNote" style="font-size:.82rem;color:var(--muted);">評分進行中，各組即時平均分將於截止後公布。</span>
+    <span id="rosterSrcChip" class="chip" style="background:#eef3f0;">📋 名單來源：內建</span>
     <span id="connChip" class="chip wait" style="margin-left:auto;">⏳ 連線中…</span>
   </div>
 
@@ -201,6 +202,9 @@ table.tbl tr.clickable:hover{background:#f0f7f2;}
           <button data-mode="plain">一般平均</button>
         </span>
         <span class="spacer"></span>
+        <input type="file" id="rosterFileInput" accept=".xlsx,.xls" style="display:none;">
+        <button id="uploadRosterBtn" class="btn btn-amber">📤 上傳報告名單</button>
+        <button id="restoreRosterBtn" class="btn btn-ghost" title="還原為程式內建名單並發布給全班">↩️ 還原內建名單</button>
         <button id="exportXlsxBtn" class="btn btn-green">📊 匯出 Excel（總表＋分頁）</button>
         <button id="exportCsvBtn" class="btn btn-ghost">📎 匯出 CSV</button>
         <button id="clearAllDataBtn" class="btn btn-coral">🗑️ 清除所有評分</button>
@@ -271,7 +275,7 @@ const TEACHER_EMAIL = "kuo0615@gmail.com";
 
 /* ====== 資料(由建置流程注入) ====== */
 /* ====== 資料（依官方評分名單・報告先後順序編排） ====== */
-const groupsData = [
+const DEFAULT_GROUPS = [
   {dept:"環工1A",id:"1",title:"室內環境空汙檢測模擬器"},
   {dept:"環工1A",id:"2",title:"月球真空環境分析系統"},
   {dept:"環工1A",id:"3",title:"噪音汙染檢測"},
@@ -308,7 +312,8 @@ const groupsData = [
   {dept:"養殖1A",id:"13",title:"魚類體型分類辨識系統"},
   {dept:"養殖1A",id:"14",title:"AI智慧殘餌量偵測系統"},
 ];
-const ROSTER_RAW = [
+let groupsData = DEFAULT_GROUPS.map(g=>({...g}));
+const DEFAULT_ROSTER_RAW = [
   // 環工1A（依報告順序）
   ["B11431041","蕭聿婷","環工1A","1",1],
   ["B11431016","曾苡菱","環工1A","1",0],
@@ -461,6 +466,7 @@ const ROSTER_RAW = [
   ["B11413044","軒豪駿","養殖1A","14",0],
   ["B11413033","宋顗俊","養殖1A","14",0],
 ];
+let ROSTER_RAW = DEFAULT_ROSTER_RAW.map(r=>r.slice());
 
 /* ====== 核心邏輯(與 Node 測試同一份) ====== */
 /* ============================================================
@@ -473,7 +479,7 @@ const MIN_VALID_RATERS = 3; // 有效評分人數 < 此值 → 該組互評視�
 
 /* ====== 報告當天過濾設定（鍵＝報告順序組別） ======
    有設報告日期的組:只採計「當天且截止時間前」送出的評分;報告前/後或逾時皆視為無效並排除。 */
-const PRESENTATION_DATES = {
+const DEFAULT_PRESENTATION_DATES = {
   // 6/18 報告：環工1–5、植醫1–5、養殖1–7
   "環工1A_1":"2026-06-18","環工1A_2":"2026-06-18","環工1A_3":"2026-06-18","環工1A_4":"2026-06-18","環工1A_5":"2026-06-18",
   "植醫1A_1":"2026-06-18","植醫1A_2":"2026-06-18","植醫1A_3":"2026-06-18","植醫1A_4":"2026-06-18","植醫1A_5":"2026-06-18",
@@ -483,6 +489,7 @@ const PRESENTATION_DATES = {
   "植醫1A_6":"2026-06-25","植醫1A_7":"2026-06-25","植醫1A_8":"2026-06-25","植醫1A_9":"2026-06-25","植醫1A_10":"2026-06-25","植醫1A_11":"2026-06-25",
   "養殖1A_8":"2026-06-25","養殖1A_9":"2026-06-25","養殖1A_10":"2026-06-25","養殖1A_11":"2026-06-25","養殖1A_12":"2026-06-25","養殖1A_13":"2026-06-25","養殖1A_14":"2026-06-25",
 };
+let PRESENTATION_DATES = {...DEFAULT_PRESENTATION_DATES};
 function localYMD(d){ if(!d) return null; const y=d.getFullYear(),m=String(d.getMonth()+1).padStart(2,'0'),dd=String(d.getDate()).padStart(2,'0'); return `${y}-${m}-${dd}`; }
 function presentationDate(dept,gid){ return PRESENTATION_DATES[`${dept}_${gid}`] || null; }
 // 各報告日的「評分截止時間」(HH:MM,當地時間)。未設者預設當天 23:59(整個報告日有效)。
@@ -658,15 +665,44 @@ function deptRadarData(groupsData, allRatings, teacherScores, useTrimmed) {
   return out;
 }
 
-/* ====== 執行期狀態 ====== */
-const rosterMap = buildRosterMap(ROSTER_RAW);
-const DEPTS = [...new Set(groupsData.map(g => g.dept))];
-const titleOf = (dept, id) => (groupsData.find(g => g.dept === dept && g.id === id) || {}).title || "";
-// 名單轉「組別→成員」
-const membersOf = {};
-for (const [k, v] of rosterMap.entries()) {
-  const key = `${v.dept}_${v.gid}`;
-  (membersOf[key] = membersOf[key] || []).push(v);
+/* ====== 執行期狀態（名單／組別可由教師上傳覆寫，故為可重建） ====== */
+let rosterMap = new Map();
+let DEPTS = [];
+let membersOf = {};
+let titleByKey = {};                       // `${dept}_${id}` -> title
+let idByTitle = {};                        // `${dept}__${normTitle}` -> id（穩定鍵→現行報告順序）
+function normTitle(t){ return String(t||"").replace(/\s+/g,"").toLowerCase(); }
+const titleOf = (dept, id) => titleByKey[`${dept}_${id}`] || "";
+function rebuildDerived(){
+  rosterMap = buildRosterMap(ROSTER_RAW);
+  DEPTS = [...new Set(groupsData.map(g => g.dept))];
+  membersOf = {};
+  for (const [k, v] of rosterMap.entries()) {
+    const key = `${v.dept}_${v.gid}`;
+    (membersOf[key] = membersOf[key] || []).push(v);
+  }
+  titleByKey = {}; idByTitle = {};
+  for (const g of groupsData){
+    titleByKey[`${g.dept}_${g.id}`] = g.title;
+    idByTitle[`${g.dept}__${normTitle(g.title)}`] = g.id;
+  }
+}
+rebuildDerived();
+/* 把任一筆評分對位到「目前」正確的組別：優先用主題穩定鍵，其次 (dept,id)，都查不到則標記孤兒 */
+function resolveGroupId(r){
+  const dept=r.dept;
+  if(r.title){ const id=idByTitle[`${dept}__${normTitle(r.title)}`]; if(id!=null) return id; }
+  if(titleByKey[`${dept}_${r.groupId}`]!=null) return r.groupId;   // (dept,id) 仍存在
+  return null;                                                     // 孤兒：該組已不存在於現行名單
+}
+/* 正規化所有評分：把 groupId 修正為現行 id，並標記孤兒（不列入已評判定與統計） */
+function normalizeRatings(list){
+  for(const r of list){
+    const gid=resolveGroupId(r);
+    r.orphan = (gid==null);
+    if(gid!=null) r.groupId = gid;
+  }
+  return list;
 }
 
 let currentDept = DEPTS[0];
@@ -680,7 +716,8 @@ let windowOverride = false;      // 由 config 同步：true=強制開放並覆�
 let useTrimmed = true;           // 教師端計分方式
 let activeSub = "rank";
 let barChart = null, radarChart = null;
-let ratingsUnsub = null, teacherUnsub = null, configUnsub = null;
+let ratingsUnsub = null, teacherUnsub = null, configUnsub = null, rosterUnsub = null;
+let rosterSource = {type:'builtin', at:null};
 
 const $ = id => document.getElementById(id);
 const studentPanel = $("studentPanel"), dashboardPanel = $("dashboardPanel");
@@ -749,14 +786,14 @@ async function submitScore(dept,gid,written,oral,bonus){
   try{
     await setDoc(doc(db,"ratings",`${sid}_${dept}_${gid}`),{
       studentKey:sid, studentId:currentStudentId, studentName:myName, uid:currentUser.uid,
-      dept, groupId:gid, written, oral, bonus, totalScore:total, timestamp:new Date()
+      dept, groupId:gid, title:titleOf(dept,gid), written, oral, bonus, totalScore:total, timestamp:new Date()
     });
     alert("✅ 評分已送出!");
     return true;
   }catch(err){ console.error(err); alert("送出失敗:"+err.message+permHint(err)); return false; }
 }
 async function saveTeacherScore(dept,gid,score){
-  try{ await setDoc(doc(db,"teacherScores",`teacher_${dept}_${gid}`),{dept,groupId:gid,score,timestamp:new Date()},{merge:true}); }
+  try{ await setDoc(doc(db,"teacherScores",`teacher_${dept}_${gid}`),{dept,groupId:gid,title:titleOf(dept,gid),score,timestamp:new Date()},{merge:true}); }
   catch(err){ console.error(err); alert("教師評分儲存失敗:"+err.message+permHint(err)); }
 }
 // 教師三態控制 → 即時同步至雲端 config，全班生效
@@ -780,23 +817,37 @@ function listenFirestore(){
   if(ratingsUnsub){ratingsUnsub();ratingsUnsub=null;}
   if(teacherUnsub){teacherUnsub();teacherUnsub=null;}
   if(configUnsub){configUnsub();configUnsub=null;}
+  if(rosterUnsub){rosterUnsub();rosterUnsub=null;}
   ratingsUnsub=onSnapshot(collection(db,"ratings"),snap=>{
     allRatings=[];
     snap.forEach(d=>{const x=d.data();const _sk=x.studentKey||sanitizeId(x.studentId||x.uid||"");const _rd=rosterMap.get(_sk);allRatings.push({
       studentKey:_sk,
       studentId:x.studentId||"", studentName:x.studentName||"",
       raterDept:_rd?_rd.dept:null,
-      dept:x.dept, groupId:x.groupId, written:x.written, oral:x.oral, bonus:x.bonus,
+      dept:x.dept, groupId:x.groupId, title:x.title||"", written:x.written, oral:x.oral, bonus:x.bonus,
       totalScore:x.totalScore, timestamp:x.timestamp&&x.timestamp.toDate?x.timestamp.toDate():null
     });});
+    normalizeRatings(allRatings);   // 以主題穩定鍵把評分對位到現行組別，剔除孤兒
     if(studentPanel.style.display!=="none") renderStudentCards();
     if(dashboardPanel.style.display!=="none") renderDashboard();
   },err=>{console.error(err);connChip.className="chip warn";connChip.innerText="❌ 讀取失敗:"+err.code;});
 
   teacherUnsub=onSnapshot(collection(db,"teacherScores"),snap=>{
     teacherScores.clear();
-    snap.forEach(d=>{const x=d.data();if(x.score!==null&&x.score!==undefined)teacherScores.set(`${x.dept}_${x.groupId}`,x.score);});
+    snap.forEach(d=>{const x=d.data();if(x.score!==null&&x.score!==undefined){
+      let gid=x.groupId; if(x.title){const t=idByTitle[`${x.dept}__${normTitle(x.title)}`]; if(t!=null) gid=t;}
+      teacherScores.set(`${x.dept}_${gid}`,x.score);
+    }});
     if(dashboardPanel.style.display!=="none") renderDashboard();
+  },err=>console.error(err));
+
+  rosterUnsub=onSnapshot(doc(db,"config","roster"),snap=>{
+    const d=snap.data();
+    if(!d||!d.payload){ return; }                 // 無雲端名單 → 維持內建
+    if(d.type==="builtin"){ if(rosterSource.type!=='builtin'){ applyRosterConfig(restoreDefaultConfig(),{type:'builtin',at:null}); } return; }
+    try{ const cfg=JSON.parse(d.payload);
+      const at=d.updatedAt&&d.updatedAt.toDate?d.updatedAt.toDate().getTime():Date.now();
+      applyRosterConfig(cfg,{type:'uploaded',at}); }catch(e){ console.error("名單解析失敗",e); }
   },err=>console.error(err));
 
   configUnsub=onSnapshot(doc(db,"config","settings"),snap=>{
@@ -881,8 +932,9 @@ function renderStudentCards(){
   cardsContainer.innerHTML=groups.map(g=>{
     const voted=hasUserVoted(g.dept,g.id), mine=isMyGroup(g.dept,g.id);
     const st=getGroupStats(allRatings,g.dept,g.id,false); // 學生端一律看一般均(且僅截止後)
+    const rawCnt=allRatings.filter(r=>!r.orphan&&r.dept===g.dept&&r.groupId===g.id&&(r.raterDept==null||r.raterDept===g.dept)).length;
     let avgTxt, avgCls="voted-avg";
-    if(scoringOpen){ avgTxt = st.count>0?`✅ 已有同學評分・平均截止後公布`:"尚無人評分"; avgCls+=" hidden-avg"; }
+    if(scoringOpen){ avgTxt = rawCnt>0?`✅ 已有 ${rawCnt} 位同學評分・平均截止後公布`:"尚無人評分"; avgCls+=" hidden-avg"; }
     else { avgTxt = st.rawAvg!==null?`平均 ${st.rawAvg.toFixed(2)} / 10.5`:"無人評分"; }
     const mem=(membersOf[`${g.dept}_${g.id}`]||[]);
     const memTxt=mem.length?`組員：`+mem.map(m=>`${m.leader?'<b>'+escapeHtml(m.name)+'(組長)</b>':escapeHtml(m.name)}`).join("、"):"";
@@ -1222,6 +1274,132 @@ function initSubTabs(){
   }));
 }
 
+
+/* ====== 教師上傳報告名單（重建組別/成員/報告順序，雲端同步全裝置） ====== */
+const SID_RE = /[Bb]\d{8}/;
+function pickSid(cell){ const m=String(cell==null?"":cell).match(SID_RE); return m?m[0].toUpperCase():null; }
+function nameFromCell(cell){ return String(cell==null?"":cell).replace(SID_RE,"").replace(/[\s　]+/g,"").trim(); }
+function ymdNorm(v){
+  if(v==null||v==="") return null;
+  if(v instanceof Date){ const y=v.getFullYear(),m=String(v.getMonth()+1).padStart(2,'0'),d=String(v.getDate()).padStart(2,'0'); return `${y}-${m}-${d}`; }
+  const sx=String(v).trim();
+  let m=sx.match(/(\d{4})\D(\d{1,2})\D(\d{1,2})/);
+  if(m) return `${m[1]}-${String(+m[2]).padStart(2,'0')}-${String(+m[3]).padStart(2,'0')}`;
+  return null;
+}
+/* 解析分組名單活頁簿 → {groups:[{dept,id,title}], roster:[[sid,name,dept,id,leader]], dates:{`dept_id`:ymd}} */
+function parseRosterWorkbook(wb){
+  const groups=[], roster=[], dates={}; const warn=[];
+  for(const sheetName of wb.SheetNames){
+    const dept=String(sheetName).trim();
+    const aoa=XLSX.utils.sheet_to_json(wb.Sheets[sheetName],{header:1,defval:""});
+    if(!aoa.length) continue;
+    // 找表頭列（含「主題」與「報告順序」）
+    let hr=-1;
+    for(let i=0;i<Math.min(aoa.length,6);i++){
+      const row=aoa[i].map(x=>String(x));
+      if(row.some(c=>c.includes("主題")) && row.some(c=>c.includes("報告順序"))){ hr=i; break; }
+    }
+    if(hr<0) continue;
+    const hdr=aoa[hr].map(x=>String(x).trim());
+    const idxTitle=hdr.findIndex(h=>h.includes("主題"));
+    const idxOrder=hdr.findIndex(h=>h.includes("報告順序"));
+    const idxDate=hdr.findIndex(h=>h.includes("報告日期"));
+    const memCols=[]; hdr.forEach((h,ci)=>{ if(h.includes("組長")||h.includes("組員")) memCols.push(ci); });
+    if(idxTitle<0||idxOrder<0||!memCols.length){ warn.push(`${dept}：表頭缺主題/報告順序/成員欄，略過`); continue; }
+    for(let i=hr+1;i<aoa.length;i++){
+      const row=aoa[i]; if(!row) continue;
+      const ord=String(row[idxOrder]==null?"":row[idxOrder]).trim();
+      const title=String(row[idxTitle]==null?"":row[idxTitle]).trim();
+      if(!ord||!/^\d+$/.test(ord)||!title) continue;
+      const id=String(parseInt(ord,10));
+      groups.push({dept,id,title});
+      const d=idxDate>=0?ymdNorm(row[idxDate]):null; if(d) dates[`${dept}_${id}`]=d;
+      memCols.forEach((ci,k)=>{
+        const sid=pickSid(row[ci]); if(!sid) return;
+        const nm=nameFromCell(row[ci])||sid;
+        roster.push([sid,nm,dept,id,k===0?1:0]);  // 第一個成員欄＝組長
+      });
+    }
+  }
+  // 去重：同一 sid 只留第一筆
+  const seen=new Set(), roster2=[];
+  for(const r of roster){ if(seen.has(r[0])) continue; seen.add(r[0]); roster2.push(r); }
+  return {groups, roster:roster2, dates, warn};
+}
+function summarizeCfg(cfg){
+  const byDept={}; cfg.groups.forEach(g=>{byDept[g.dept]=(byDept[g.dept]||0)+1;});
+  const gtxt=Object.entries(byDept).map(([d,n])=>`${d} ${n}組`).join("、");
+  return `組別：${cfg.groups.length}（${gtxt}）｜學生：${cfg.roster.length} 位｜報告日期：${Object.keys(cfg.dates).length} 筆`;
+}
+/* 套用名單設定到本機（重建衍生結構→正規化評分→重繪） */
+function applyRosterConfig(cfg, src){
+  if(!cfg||!cfg.groups||!cfg.groups.length) return false;
+  groupsData = cfg.groups.map(g=>({dept:String(g.dept),id:String(g.id),title:String(g.title)}));
+  ROSTER_RAW = cfg.roster.map(r=>r.slice());
+  PRESENTATION_DATES = {...DEFAULT_PRESENTATION_DATES, ...(cfg.dates||{})};
+  rebuildDerived();
+  if(!DEPTS.includes(currentDept)) currentDept = DEPTS[0];
+  normalizeRatings(allRatings);
+  rosterSource = src||{type:'uploaded', at:Date.now()};
+  updateRosterSrcChip();
+  renderDeptTabs();
+  if(currentStudentId) applyIdentity(currentStudentId, true);
+  if(studentPanel.style.display!=="none") renderStudentCards();
+  if(dashboardPanel.style.display!=="none") renderDashboard();
+  return true;
+}
+function restoreDefaultConfig(){
+  return {groups:DEFAULT_GROUPS.map(g=>({...g})),
+          roster:DEFAULT_ROSTER_RAW.map(r=>r.slice()),
+          dates:{...DEFAULT_PRESENTATION_DATES}};
+}
+function updateRosterSrcChip(){
+  const c=$("rosterSrcChip"); if(!c) return;
+  if(rosterSource.type==='uploaded'){
+    const t=rosterSource.at?new Date(rosterSource.at):null;
+    c.style.background="#fff3d6"; c.style.color="#8a5a00";
+    c.innerText=`📋 名單來源：教師上傳${t?'（'+(t.getMonth()+1)+'/'+t.getDate()+' '+String(t.getHours()).padStart(2,'0')+':'+String(t.getMinutes()).padStart(2,'0')+'）':''}`;
+  }else{ c.style.background="#eef3f0"; c.style.color=""; c.innerText="📋 名單來源：內建"; }
+}
+/* 發布到雲端 config/roster → 所有裝置即時同步 */
+async function publishRoster(cfg, type){
+  if(!isTeacherAuthed){ alert("請先以教師密碼登入後再發布名單。"); return false; }
+  try{
+    await setDoc(doc(db,"config","roster"),
+      {type:type||"uploaded", payload:JSON.stringify(cfg), updatedAt:new Date(), by:TEACHER_EMAIL},{merge:true});
+    return true;
+  }catch(err){ console.error(err); alert("發布名單失敗："+err.message+permHint(err)); return false; }
+}
+function readRosterFileToWb(file){
+  return new Promise((res,rej)=>{
+    const fr=new FileReader();
+    fr.onload=e=>{ try{ res(XLSX.read(new Uint8Array(e.target.result),{type:"array",cellDates:true})); }catch(err){ rej(err); } };
+    fr.onerror=()=>rej(new Error("讀檔失敗")); fr.readAsArrayBuffer(file);
+  });
+}
+async function handleRosterUpload(file){
+  if(!isTeacherAuthed){ alert("請先以教師密碼登入後再上傳名單。"); return; }
+  if(typeof XLSX==="undefined"){ alert("Excel 元件未載入，請檢查網路後重試。"); return; }
+  let wb; try{ wb=await readRosterFileToWb(file); }catch(err){ alert("無法讀取檔案："+err.message); return; }
+  const cfg=parseRosterWorkbook(wb);
+  if(!cfg.groups.length){ alert("解析失敗：找不到任何含「主題＋報告順序＋組長/組員」的工作表。\n請確認檔案為分組名單格式（每系一張工作表）。"); return; }
+  const msg=`即將以上傳名單覆寫目前組別與評分名單：\n\n${summarizeCfg(cfg)}\n${cfg.warn.length?'\n⚠️ '+cfg.warn.join('\n⚠️ ')+'\n':''}\n按「確定」後將套用並『發布給全班』（雲端同步）。\n（既有評分會以主題自動對位，不受影響。）`;
+  if(!confirm(msg)) return;
+  applyRosterConfig(cfg,{type:'uploaded',at:Date.now()});
+  const ok=await publishRoster(cfg,"uploaded");
+  alert(ok?"✅ 名單已更新並發布給全班。":"⚠️ 已於本機套用，但雲端發布失敗（其他裝置可能未同步）。");
+}
+async function restoreBuiltinRoster(){
+  if(!isTeacherAuthed){ alert("請先以教師密碼登入。"); return; }
+  if(!confirm("還原為程式內建名單，並發布給全班？")) return;
+  const cfg=restoreDefaultConfig();
+  applyRosterConfig(cfg,{type:'builtin',at:null});
+  rosterSource={type:'builtin',at:null}; updateRosterSrcChip();
+  const ok=await publishRoster(cfg,"builtin");
+  alert(ok?"✅ 已還原內建名單並發布。":"⚠️ 本機已還原，雲端發布失敗。");
+}
+
 /* ====== 連線 ====== */
 function initAuth(){
   connChip.className="chip wait"; connChip.innerText="⏳ 連線中…";
@@ -1252,6 +1430,10 @@ function initUI(){
   $("exportXlsxBtn").addEventListener("click",exportXlsx);
   $("exportCsvBtn").addEventListener("click",exportCsv);
   $("clearAllDataBtn").addEventListener("click",clearAllData);
+  $("uploadRosterBtn").addEventListener("click",()=>{ if(!isTeacherAuthed){alert("請先以教師密碼登入後再上傳名單。");return;} $("rosterFileInput").click(); });
+  $("rosterFileInput").addEventListener("change",e=>{ const f=e.target.files&&e.target.files[0]; if(f) handleRosterUpload(f); e.target.value=""; });
+  $("restoreRosterBtn").addEventListener("click",restoreBuiltinRoster);
+  updateRosterSrcChip();
   $("modalClose").addEventListener("click",()=>$("modalMask").classList.remove("show"));
   $("modalMask").addEventListener("click",e=>{if(e.target===$("modalMask"))$("modalMask").classList.remove("show");});
   initSubTabs();
@@ -1264,7 +1446,9 @@ function renderFootnote(){
   ✅ <b>計分規則</b>：書面 0~5（問題定義1＋IPO2＋技術實作2）＋ 上台 0~5（AI創新1＋成果展示3＋問答1）＋ 加分 0/0.5，學生分上限 10.5；教師 0~10；<b>加權＝學生均×80%＋教師×20%</b>。<br>
   ✅ <b>防弊</b>：① 僅名單內 ${rosterMap.size} 位學號可評分（白名單）② 系統自動帶入本組並禁止自評 ③ 一人一票（同學號重送覆蓋同筆）④ 去極值平均（≥4 筆去最高最低）⑤ 評分中隱藏即時均分，<span class="warn">教師截止後才公布</span>。<br>
   ✅ <b>Firestore 規則</b>：教師需可寫入 <code>ratings</code>、<code>teacherScores</code>、<code>config</code>；學生可讀全部、可寫自己的 <code>ratings</code>。教師帳號 Email 須為 <code>${TEACHER_EMAIL}</code> 並在 Authentication 啟用「電子郵件/密碼」。<br>
-  ✅ <b>教師功能</b>：排名總表（點列下鑽看每位評分者）、進度監控（收件數／熱度／未完成名單）、圖表分析（長條圖＋科系雷達圖）、匯出 Excel（總表＋各科系分頁＋明細＋未完成名單）。`;
+  ✅ <b>教師功能</b>：排名總表（點列下鑽看每位評分者）、進度監控（收件數／熱度／未完成名單）、圖表分析（長條圖＋科系雷達圖）、匯出 Excel（總表＋各科系分頁＋明細＋未完成名單）。<br>
+  ✅ <b>上傳報告名單</b>：教師可上傳分組名單 Excel（每系一張工作表，含主題／組長組員／報告順序，可選報告日期），系統即重建組別與名單並<span class="warn">發布給全班（雲端同步）</span>；可隨時「還原內建名單」。<br>
+  ✅ <b>防錯置（穩定鍵）</b>：每筆評分皆記錄<code>主題</code>，讀取時以「科系＋主題」自動對位至現行組別；報告順序縱使重排亦不會出現「已評對到錯組／未評誤顯示已評」，找不到對應組的舊評分自動視為孤兒不列入。`;
 }
 
 initAuth();
