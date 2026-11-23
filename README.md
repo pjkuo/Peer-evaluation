@@ -23,3 +23,14 @@ https://pjkuo.github.io/Peer-evaluation/peer-sp.html（與 ai-empower/peer-sp.ht
 - 資料：寫入「ai-empower 評量資料庫」（Hub GAS，`kind=peer-sp`），透過 `pjkuo.github.io/ai-empower/assets/cloud.js` 的佇列與退避重試；學號只上傳後 4 碼＋`detail.sh` 假名雜湊；本機另存備份，可複製／下載 CSV
 - 「填入示範資料」送出的紀錄只存本機、不上傳
 
+
+## peer-lab.html — 計算機概論實習（4157）系統實作報告同學互評（2026-11-23）
+
+https://pjkuo.github.io/Peer-evaluation/peer-lab.html（QR：`qr/peer-lab.png`；教師彙整：網址加 `#teacher`）
+
+- 依「實習分組名單」22 組（第 X 組＝報告順序），第 12–14 週上台報告使用
+- 評分 4 項各 1–10 分，加權總分 100：創新度 40%、完整度 35%、口語表達及台風 15%、Q&A 10%；建議 1 句（選填）
+- 學號比對內嵌名單（只存假名雜湊＋遮罩姓名），自動帶出組別；不能評本組；未分組同學顯示最後提醒、暫不能評
+- 資料：寫入「ai-empower 評量資料庫」（Hub GAS，`kind=peer-lab`、`detail.unit=cc4157-sysreport`），學號只上傳後 4 碼＋`detail.sh`；本機備份可下載 CSV
+- 教師彙整（需教師碼）：同人同組取最後一次、排除名單外／未分組／評本組；評分人數 ≥5 去最高最低各 1 筆後平均；列出未評分同學；三種 CSV
+- 名單異動：改 `build` 資料後重產本檔（組別、遮罩姓名、雜湊）

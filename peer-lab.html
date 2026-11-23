@@ -1,0 +1,591 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>系統實作報告｜同學互評（計算機概論實習）</title>
+<meta name="description" content="計算機概論實習（4157）四資管一A 第 12–14 週系統實作報告同學互評：依實習分組，創新度 40%、完整度 35%、口語表達及台風 15%、Q&amp;A 10%，寫入 ai-empower 評量資料庫（kind=peer-lab）。">
+<meta name="cc-cloud-url" content="https://script.google.com/macros/s/AKfycbz7wHWbc7go-OVR0Q_g_NBzDqwzV9-leqL1CRe1S9wGkLLjvJIAm-KrZj80s1KJ_VdGVg/exec">
+<style>
+:root{
+  --ink:#0E1A3A; --paper:#F2F5F9; --card:#FFFFFF; --line:#D4DCE7; --muted:#55617B;
+  --accent:#0E8FA8; --accent-ink:#065E6E; --amber:#F6B82A; --orange:#F07C22;
+  --ok:#1D7343; --ok-bg:#E2F2E6; --warn:#7E5300; --warn-bg:#FBEFD3; --bad:#A3241A; --bad-bg:#FBE8E5;
+  --c1:#2F5BD3; --c2:#1A8A82; --c3:#E9A21B; --c4:#F07C22;
+  --font-body:"Noto Sans TC","Microsoft JhengHei","PingFang TC","Heiti TC",sans-serif;
+  --font-num:"Segoe UI","Roboto","Helvetica Neue",Arial,sans-serif;
+  color-scheme:light;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.6 var(--font-body)}
+h1,h2,h3{margin:0;text-wrap:balance}
+button,input,textarea{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--amber);outline-offset:2px}
+.num{font-family:var(--font-num);font-variant-numeric:tabular-nums}
+[hidden]{display:none!important}
+
+.top{background:var(--ink);color:#fff;padding:18px 16px 16px;border-bottom:4px solid var(--orange)}
+.top-in{max-width:880px;margin:0 auto}
+.top .course{display:inline-block;background:#24345E;color:#C9D8FF;border-radius:999px;padding:2px 12px;font-size:.82rem}
+.top h1{font-size:1.55rem;margin-top:8px;letter-spacing:.03em}
+.top h1 b{color:var(--amber)}
+.top p{margin:4px 0 0;color:#C9D3E6;font-size:.9rem}
+.wts{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.wts span{border-radius:6px;padding:2px 10px;font-size:.82rem;font-weight:700;color:#fff}
+
+.wrap{max-width:880px;margin:0 auto;padding:16px 14px 110px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin-top:14px}
+.card h2{font-size:1.08rem;display:flex;align-items:center;gap:8px}
+.card h2 .stepn{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:50%;background:var(--orange);color:#fff;font-size:.9rem;font-family:var(--font-num)}
+.lead{margin:6px 0 0;color:var(--muted);font-size:.92rem}
+
+.notice{background:var(--warn-bg);border:1px solid #EBCB85;border-radius:12px;padding:12px 14px;margin-top:4px}
+.notice summary{cursor:pointer;font-weight:700;color:var(--warn)}
+.notice ul{margin:8px 0 0;padding-left:1.2em}
+.notice li{margin:2px 0}
+.notice .tip{font-size:.88rem;color:#5B4300;margin:8px 0 0}
+
+.idrow{display:flex;gap:8px;margin-top:10px}
+.idrow input{flex:1;min-width:0;border:1px solid var(--line);border-radius:8px;padding:10px 12px;font-family:var(--font-num);font-size:1.05rem;letter-spacing:.04em;text-transform:uppercase}
+.btn{border:1px solid var(--line);background:#fff;border-radius:8px;padding:9px 14px;cursor:pointer;font-weight:700}
+.btn:hover{border-color:var(--accent)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn.primary:disabled{background:#9DB6BE;border-color:#9DB6BE;cursor:not-allowed}
+.btn.ghost{background:transparent}
+.who{margin-top:10px;border-radius:10px;padding:10px 12px;font-weight:700}
+.who.ok{background:var(--ok-bg);color:var(--ok)}
+.who.bad{background:var(--bad-bg);color:var(--bad)}
+.who.warn{background:var(--warn-bg);color:var(--warn)}
+.who small{display:block;font-weight:400;color:inherit;opacity:.9}
+
+.prog{display:flex;align-items:center;gap:10px;margin-top:8px;font-size:.9rem;color:var(--muted)}
+.bar{flex:1;height:8px;background:#E6EBF2;border-radius:99px;overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:var(--accent);transition:width .3s}
+.groups{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin-top:12px}
+.g{position:relative;text-align:left;border:1.5px solid var(--line);background:#fff;border-radius:10px;padding:8px 10px 9px;cursor:pointer;line-height:1.35}
+.g b{display:block;font-family:var(--font-num);font-size:.86rem;color:var(--accent-ink)}
+.g span{display:block;font-size:.86rem;margin-top:2px}
+.g:hover{border-color:var(--accent)}
+.g[aria-pressed="true"]{border-color:var(--orange);background:#FFF4EC;box-shadow:0 0 0 2px var(--orange) inset}
+.g.done{background:var(--ok-bg);border-color:#9BCBA9}
+.g.done::after{content:"✓ 已評";position:absolute;top:6px;right:8px;font-size:.72rem;font-weight:700;color:var(--ok)}
+.g.mine{background:#EEF1F6;color:#8A93A6;cursor:not-allowed}
+.g.mine::after{content:"本組";position:absolute;top:6px;right:8px;font-size:.72rem;font-weight:700;color:#8A93A6}
+.g.mine b{color:#8A93A6}
+
+.target{margin-top:10px;background:#F7F9FC;border-radius:10px;padding:10px 12px}
+.target .t1{font-weight:700}
+.target .t2{font-size:.88rem;color:var(--muted)}
+.crit{border-top:1px solid var(--line);padding:14px 0 4px;margin-top:12px}
+.crit:first-of-type{border-top:0}
+.chead{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
+.chead h3{font-size:1rem}
+.chead h3 i{font-style:normal;display:inline-block;border-radius:5px;color:#fff;font-size:.78rem;padding:0 7px;margin-left:6px;vertical-align:2px}
+.chead .val{font-family:var(--font-num);font-weight:800;font-size:1.1rem;color:var(--muted)}
+.chead .val.set{color:var(--ink)}
+.hint{margin:2px 0 0;font-size:.85rem;color:var(--muted)}
+.scale{display:grid;grid-template-columns:repeat(10,1fr);gap:5px;margin-top:8px}
+.scale button{border:1.5px solid var(--line);background:#fff;border-radius:8px;padding:8px 0;font-family:var(--font-num);font-weight:800;cursor:pointer;min-height:42px}
+.scale button:hover{border-color:var(--accent)}
+.scale button[aria-checked="true"]{background:var(--ink);border-color:var(--ink);color:#fff}
+.ends{display:flex;justify-content:space-between;font-size:.76rem;color:var(--muted);margin-top:3px}
+@media (max-width:420px){ .scale{grid-template-columns:repeat(5,1fr)} }
+textarea{width:100%;min-height:72px;border:1px solid var(--line);border-radius:8px;padding:8px 10px;resize:vertical;margin-top:6px}
+.count{text-align:right;font-size:.78rem;color:var(--muted)}
+.errors{margin:10px 0 0;padding-left:1.2em;color:var(--bad);font-size:.9rem}
+.submit{display:flex;align-items:center;gap:12px;margin-top:12px;flex-wrap:wrap}
+.total{font-weight:800}
+.total .num{font-size:1.5rem}
+
+.receipt{border-color:#9BCBA9;background:var(--ok-bg)}
+table{border-collapse:collapse;width:100%;font-size:.88rem}
+th,td{border-bottom:1px solid var(--line);padding:6px 6px;text-align:left;vertical-align:top}
+th{background:#F1F4F9;font-weight:700;white-space:nowrap}
+td.n,th.n{text-align:right;font-family:var(--font-num);font-variant-numeric:tabular-nums}
+.tbl{overflow-x:auto;margin-top:10px}
+.tbl table{min-width:560px}
+.empty{color:var(--muted);font-size:.9rem;margin:8px 0 0}
+.tools{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.msg{font-size:.88rem;color:var(--muted);margin:6px 0 0}
+.chip{display:inline-block;border-radius:999px;padding:0 8px;font-size:.78rem;font-weight:700}
+.chip.ok{background:var(--ok-bg);color:var(--ok)}
+.chip.warn{background:var(--warn-bg);color:var(--warn)}
+.chip.bad{background:var(--bad-bg);color:var(--bad)}
+
+.sticky{position:fixed;left:0;right:0;bottom:0;background:rgba(14,26,58,.96);color:#fff;padding:10px 14px;display:flex;justify-content:center;gap:16px;align-items:center;font-size:.92rem;z-index:5}
+.sticky b{font-family:var(--font-num);color:var(--amber)}
+.sticky .btn{padding:6px 12px}
+
+footer{max-width:880px;margin:0 auto;padding:0 14px 30px;color:var(--muted);font-size:.84rem}
+details.teacher{margin-top:14px}
+details.teacher summary{cursor:pointer;color:var(--muted)}
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div class="top-in">
+    <span class="course" id="courseTag"></span>
+    <h1><b>系統實作報告</b>｜同學互評</h1>
+    <p id="subTitle"></p>
+    <div class="wts" id="wts"></div>
+  </div>
+</header>
+
+<main class="wrap">
+
+  <details class="notice" id="ungroupNotice" open>
+    <summary id="ungroupTitle"></summary>
+    <ul id="ungroupList"></ul>
+    <p class="tip" id="ungroupTip"></p>
+  </details>
+
+  <section class="card" aria-labelledby="t1">
+    <h2 id="t1"><span class="stepn">1</span>輸入學號</h2>
+    <p class="lead">系統會自動帶出你的實習組別；互評不能評自己這一組。</p>
+    <div class="idrow">
+      <input id="sid" autocomplete="off" inputmode="text" maxlength="12" placeholder="例：B11556001" aria-label="學號">
+      <button type="button" class="btn primary" id="sidBtn">確認</button>
+    </div>
+    <div class="who" id="who" hidden></div>
+  </section>
+
+  <section class="card" aria-labelledby="t2" id="pickCard">
+    <h2 id="t2"><span class="stepn">2</span>選擇受評組（第 X 組＝報告順序）</h2>
+    <div class="prog"><span>已評 <b class="num" id="doneN">0</b>／<span class="num" id="needN">21</span> 組</span><div class="bar"><i id="doneBar"></i></div></div>
+    <div class="groups" id="groups" role="group" aria-label="受評組"></div>
+  </section>
+
+  <section class="card" aria-labelledby="t3" id="rateCard">
+    <h2 id="t3"><span class="stepn">3</span>評分（每項 1–10 分）</h2>
+    <div class="target" id="target"><div class="t1">請先在上方選擇受評組</div></div>
+    <div id="crits"></div>
+    <div class="crit">
+      <div class="chead"><h3>給這組的一句建議（選填）</h3></div>
+      <textarea id="comment" maxlength="100" placeholder="例：示範流程很順，可以再說明資料從哪裡來"></textarea>
+      <div class="count"><span id="cnt">0</span>／100</div>
+    </div>
+    <ul class="errors" id="errors" role="alert"></ul>
+    <div class="submit">
+      <button type="button" class="btn primary" id="submitBtn">送出評分</button>
+      <span class="total">加權總分 <span class="num" id="totalNum">—</span> / 100</span>
+    </div>
+  </section>
+
+  <section class="card receipt" id="receipt" hidden aria-live="polite"></section>
+
+  <section class="card" aria-labelledby="t4">
+    <h2 id="t4">我的評分紀錄（這台裝置）</h2>
+    <p class="lead">送出時同步上傳（學號只傳後 4 碼＋假名雜湊）；同一組重評以最後一次為準。</p>
+    <div class="tbl" id="records"></div>
+    <div class="tools">
+      <button type="button" class="btn" id="dlCsv">下載 CSV</button>
+      <button type="button" class="btn" id="resend" hidden>重送未上傳</button>
+    </div>
+    <p class="msg" id="toolMsg" role="status"></p>
+  </section>
+
+  <details class="teacher" id="teacher">
+    <summary>教師彙整</summary>
+    <section class="card">
+      <h2>各組互評彙整</h2>
+      <p class="lead">讀取評量資料庫 kind=peer-lab。有效評分：評分者在實習分組名單內、不評本組；同一人同一組取最後一次。評分人數 ≥5 時去掉最高、最低各 1 筆再平均（截尾平均）。</p>
+      <div class="idrow">
+        <input id="tcode" type="password" autocomplete="off" placeholder="教師碼" aria-label="教師碼" style="text-transform:none">
+        <button type="button" class="btn primary" id="tBtn">讀取</button>
+      </div>
+      <p class="msg" id="tMsg" role="status"></p>
+      <div class="tbl" id="tSum"></div>
+      <div class="tbl" id="tPart"></div>
+      <div class="tools" id="tTools" hidden>
+        <button type="button" class="btn" id="tCsv1">下載各組彙整 CSV</button>
+        <button type="button" class="btn" id="tCsv2">下載參與狀況 CSV</button>
+        <button type="button" class="btn" id="tCsv3">下載原始評分 CSV</button>
+      </div>
+    </section>
+  </details>
+</main>
+
+<div class="sticky" id="sticky" hidden>
+  <span id="stWho"></span>
+  <span>已評 <b id="stDone">0</b>/<span id="stNeed">21</span></span>
+  <span>本組總分 <b id="stTotal">—</b></span>
+</div>
+
+<footer>
+  <p>計算機概論實習（4157）・授課教師 郭博仁｜名單來源：Moodle 課程成員與「實習分組名單」（<span id="dataAt"></span>）。分組有異動請告訴老師更新。</p>
+</footer>
+
+<script src="https://pjkuo.github.io/ai-empower/assets/cloud.js" onerror="this.remove()"></script>
+<script>
+(function(){
+'use strict';
+
+/* ===== 資料（由 build 產生；學號只存雜湊，姓名遮罩） ===== */
+var DATA = {"course":"計算機概論實習（4157）四資管一A","sub":"第 12–14 週系統實作報告上台・每位同學評其他各組（不評本組）","cls":"資管一A 計算機概論","unit":"cc4157-sysreport","at":"2026-11-23 更新","groups":[{"g":1,"topic":"校園環保回收系統","m":["王○程","張○承"]},{"g":2,"topic":"屏科大校園生活助手","m":["許○鑫","蔡○維"]},{"g":3,"topic":"基於 RAG 的智慧選課與修業規劃助理","m":["張○軒","陳○名","徐○澧"]},{"g":4,"topic":"校園美食隨機轉盤","m":["陳○橓","宋○潔","洪○翔"]},{"g":5,"topic":"無人機搜索系統","m":["尹○海","陳○愷","龐○袖"]},{"g":6,"topic":"宿舍洗衣機監控系統","m":["林○伯","陳○安","許○安"]},{"g":7,"topic":"校園生活與課表小幫手","m":["張○威","林○諺","陳○夆"]},{"g":8,"topic":"防酒駕微醺測試機","m":["陳○宏","萬○訓"]},{"g":9,"topic":"個人記帳系統","m":["黃○穎","卓○雲"]},{"g":10,"topic":"樂透開獎系統","m":["盧○瑋","張○銓","謝○澤"]},{"g":11,"topic":"智慧點餐系統","m":["沈○德","林○丞"]},{"g":12,"topic":"個人記帳系統","m":["陳○豔","陳○妡"]},{"g":13,"topic":"衣服購物系統","m":["李○恩","鄭○勻"]},{"g":14,"topic":"電費計算機","m":["李○瑄","蘇○婕"]},{"g":15,"topic":"學餐外送選擇排除器","m":["王○雱","江○妤"]},{"g":16,"topic":"行事曆與代辦事項系統","m":["王○謙","黃○晴","蔡○竹"]},{"g":17,"topic":"Pomodoro 番茄鐘與專注力統計工具","m":["蕭○珊","戴○逵"]},{"g":18,"topic":"簡易記帳系統","m":["許○翊","陳○宇","徐○程"]},{"g":19,"topic":"常用單位轉換器","m":["林○軒","洪○亮"]},{"g":20,"topic":"攜便式溫濕度感測系統","m":["蔡○翰","林○誠","劉○"]},{"g":21,"topic":"餐飲消費推薦系統","m":["黃○銘","林○順"]},{"g":22,"topic":"聚餐分帳簡易計算機","m":["陳○楓"]}],"idx":{"8185787ae0305415":[0,"林○豐","6015"],"4ec58981b2ce2ef2":[0,"張○心","8052"],"c222e1abbb061284":[8,"陳○宏","6015"],"b61c13022f0d84e5":[8,"萬○訓","6045"],"30190179310fc6a2":[22,"陳○楓","6053"],"04add50ccb70e5eb":[12,"陳○豔","6001"],"07add9c5cc70e77e":[4,"洪○翔","6002"],"06add832cd70e911":[21,"黃○銘","6003"],"01add053ce70eaa4":[3,"張○軒","6004"],"00adcec0cf70ec37":[18,"陳○宇","6005"],"03add379d070edca":[5,"龐○袖","6006"],"02add1e6d170ef5d":[18,"徐○程","6007"],"0dade337c270d7c0":[15,"王○雱","6008"],"0cade1a4c370d953":[11,"沈○德","6009"],"ffab8e965073f5e1":[12,"陳○妡","6010"],"00ab90294f73f44e":[14,"李○瑄","6011"],"fdab8b704e73f2bb":[7,"陳○夆","6012"],"feab8d034d73f128":[6,"許○安","6013"],"03ab94e25473fc2d":[13,"鄭○勻","6014"],"04ab96755373fa9a":[1,"王○程","6015"],"01ab91bc5273f907":[6,"陳○安","6016"],"02ab934f5173f774":[9,"黃○穎","6017"],"07ab9b2e4873e949":[6,"林○伯","6018"],"08ab9cc14773e7b6":[14,"蘇○婕","6019"],"19a978ed56763dea":[0,"楊○榛","6020"],"18a9775a57763f7d":[20,"蔡○翰","6021"],"17a975c754763ac4":[20,"林○誠","6022"],"16a9743455763c57":[16,"黃○晴","6023"],"15a972a15276379e":[11,"林○丞","6024"],"14a9710e53763931":[10,"謝○澤","6025"],"13a96f7b50763478":[16,"王○謙","6026"],"12a96de85176360b":[15,"江○妤","6027"],"11a96c554e763152":[0,"盧○君","6028"],"10a96ac24f7632e5":[17,"蕭○珊","6029"],"93a667643c785393":[10,"張○銓","6030"],"94a668f73b785200":[17,"戴○逵","6031"],"95a66a8a3e7856b9":[5,"陳○愷","6032"],"96a66c1d3d785526":[0,"蔡○蓁","6033"],"8fa66118407859df":[4,"陳○橓","6034"],"90a662ab3f78584c":[7,"林○諺","6035"],"91a6643e42785d05":[5,"尹○海","6036"],"92a665d141785b72":[21,"林○順","6037"],"8ba65acc4478602b":[3,"徐○澧","6038"],"8da41f5bc27b651c":[19,"洪○亮","6040"],"8ca41dc8c37b66af":[13,"李○恩","6041"],"8fa42281c47b6842":[19,"林○軒","6042"],"8ea420eec57b69d5":[1,"張○承","6043"],"91a425a7be7b5ed0":[4,"宋○潔","6044"],"93a428cdc07b61f6":[3,"陳○名","6046"],"92a4273ac17b6389":[0,"梁○恩","6047"],"85a412c3ca7b71b4":[7,"張○威","6048"],"87a1d752c87dad25":[16,"蔡○竹","6050"],"88a1d8e5c77dab92":[10,"盧○瑋","6051"],"85a1d42cc67da9ff":[2,"蔡○維","6052"],"83a1d106c47da6d9":[18,"許○翊","6054"],"84a1d299c37da546":[9,"卓○雲","6055"],"81a1cde0c27da3b3":[20,"劉○","6056"],"85453e5d8624fca6":[2,"許○鑫","6301"]},"ungrouped":[["6015","林○豐"],["8052","張○心"],["6020","楊○榛"],["6028","盧○君"],["6033","蔡○蓁"],["6047","梁○恩"]],"ungroupTip":"請在第 12 週內（11/29 前）找人數未滿 3 人的組別加入（第 22 組目前只有 1 人，2 人組也可加入），並告訴老師更新名單；名單更新後就能互評。"};
+
+var CLOUD_KIND = 'peer-lab', CLOUD_APP = 'peer-lab';
+var KEY_SID = 'peerlab.sid.v1', KEY_REC = 'peerlab.records.v1';
+var CRITS = [
+  {k:'inno', name:'創新度', w:40, c:'var(--c1)', hint:'題目新穎、解決真實問題、有自己的巧思'},
+  {k:'comp', name:'完整度', w:35, c:'var(--c2)', hint:'功能能實際操作、流程完整、簡報結構清楚'},
+  {k:'oral', name:'口語表達及台風', w:15, c:'var(--c3)', hint:'說明清楚、音量與節奏適當、組員分工上台、掌握時間'},
+  {k:'qa',   name:'Q&A', w:10, c:'var(--c4)', hint:'回答切題、說得出設計理由與限制'}
+];
+var CLOUDL = {local:'只存本機', pending:'上傳中', sent:'已上傳', queued:'排隊補送中', unconfirmed:'已送出（未確認）', failed:'上傳失敗'};
+var NG = DATA.groups.length;
+
+/* ===== 工具 ===== */
+function $(id){ return document.getElementById(id); }
+function el(tag, attrs, kids){
+  var e = document.createElement(tag);
+  if(attrs) Object.keys(attrs).forEach(function(k){ if(k === 'text') e.textContent = attrs[k]; else e.setAttribute(k, attrs[k]); });
+  (kids || []).forEach(function(c){ if(c != null) e.appendChild(typeof c === 'string' ? document.createTextNode(c) : c); });
+  return e;
+}
+function lsGet(k, d){ try{ var v = localStorage.getItem(k); return v ? JSON.parse(v) : d; }catch(e){ return d; } }
+function lsSet(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} }
+function fnv(str, seed){ var h = (seed >>> 0) || 0x811c9dc5; for(var i = 0; i < str.length; i++){ h ^= str.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; } return h >>> 0; }
+function shOf(sid){ var s = String(sid || '').trim().toUpperCase(); return ('0000000' + fnv(s).toString(16)).slice(-8) + ('0000000' + fnv(s, 0x9747b28c).toString(16)).slice(-8); }
+function last4(sid){ var d = String(sid || '').replace(/\D/g, ''); return d.slice(-4); }
+function pad(n){ return (n < 10 ? '0' : '') + n; }
+function fmtTime(iso){ var d = new Date(iso); if(isNaN(d)) return String(iso || ''); return (d.getMonth() + 1) + '/' + d.getDate() + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes()); }
+function uid(){ return 'pl-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 7); }
+function grp(g){ return DATA.groups[g - 1]; }
+function totalOf(c){ var t = 0; for(var i = 0; i < CRITS.length; i++){ var v = c[CRITS[i].k]; if(!(v >= 1 && v <= 10)) return null; t += CRITS[i].w * v / 10; } return Math.round(t * 10) / 10; }
+function csvCell(v){ v = (v === null || v === undefined) ? '' : String(v); if(/^[=+\-@]/.test(v)) v = "'" + v; return /[",\r\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }
+function toCSV(rows){ return '﻿' + rows.map(function(a){ return a.map(csvCell).join(','); }).join('\r\n'); }
+function download(name, text){
+  var b = new Blob([text], {type:'text/csv;charset=utf-8'}), a = document.createElement('a');
+  a.href = URL.createObjectURL(b); a.download = name; document.body.appendChild(a); a.click();
+  setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); }, 500);
+}
+
+/* ===== 狀態 ===== */
+var me = null;          // {sid, sh, g, name, l4}
+var target = 0;
+var scores = {};
+
+/* ===== 頁首與未分組提醒 ===== */
+$('courseTag').textContent = DATA.course;
+$('subTitle').textContent = DATA.sub;
+$('dataAt').textContent = DATA.at;
+CRITS.forEach(function(c){ $('wts').appendChild(el('span', {style:'background:' + c.c, text:c.name + ' ' + c.w + '%'})); });
+(function(){
+  var un = DATA.ungrouped;
+  if(!un.length){ $('ungroupNotice').hidden = true; return; }
+  $('ungroupTitle').textContent = '⚠ 最後提醒：還有 ' + un.length + ' 位同學尚未實習分組';
+  un.forEach(function(u){ $('ungroupList').appendChild(el('li', {text:'學號末四碼 ' + u[0] + '　' + u[1]})); });
+  $('ungroupTip').textContent = DATA.ungroupTip;
+})();
+
+/* ===== 組別按鈕 ===== */
+function buildGroups(){
+  var box = $('groups'); box.innerHTML = '';
+  DATA.groups.forEach(function(gr){
+    var b = el('button', {type:'button', class:'g', 'data-g':String(gr.g), 'aria-pressed':'false'}, [
+      el('b', {text:'第 ' + gr.g + ' 組'}), el('span', {text:gr.topic})
+    ]);
+    b.addEventListener('click', function(){ pick(gr.g); });
+    box.appendChild(b);
+  });
+}
+function rated(){ var m = {}; if(!me) return m; loadRecs().forEach(function(r){ if(r.detail.sh === me.sh) m[r.detail.targetGroup] = r; }); return m; }
+function paintGroups(){
+  var done = rated(), n = 0;
+  [].forEach.call($('groups').children, function(b){
+    var g = +b.getAttribute('data-g');
+    b.classList.toggle('mine', !!me && me.g === g);
+    b.classList.toggle('done', !!done[g] && !(me && me.g === g));
+    b.setAttribute('aria-pressed', String(g === target));
+    b.disabled = !!me && me.g === g;
+    if(done[g]) n++;
+  });
+  var need = me && me.g ? NG - 1 : NG;
+  $('doneN').textContent = n; $('needN').textContent = need; $('stDone').textContent = n; $('stNeed').textContent = need;
+  $('doneBar').style.width = Math.min(100, n / need * 100) + '%';
+}
+
+/* ===== 評分項目 ===== */
+function buildCrits(){
+  var box = $('crits');
+  CRITS.forEach(function(c){
+    var sc = el('div', {class:'scale', role:'radiogroup', 'aria-label':c.name});
+    for(var v = 1; v <= 10; v++){
+      (function(v){
+        var b = el('button', {type:'button', role:'radio', 'aria-checked':'false', 'data-v':String(v), text:String(v)});
+        b.addEventListener('click', function(){ scores[c.k] = v; paintCrits(); });
+        sc.appendChild(b);
+      })(v);
+    }
+    box.appendChild(el('div', {class:'crit', id:'crit-' + c.k}, [
+      el('div', {class:'chead'}, [
+        el('h3', null, [c.name, el('i', {style:'background:' + c.c, text:c.w + '%'})]),
+        el('span', {class:'val', id:'val-' + c.k, text:'— / 10'})
+      ]),
+      el('p', {class:'hint', text:c.hint}),
+      sc,
+      el('div', {class:'ends'}, [el('span', {text:'1 待加強'}), el('span', {text:'5–6 普通'}), el('span', {text:'10 非常好'})])
+    ]));
+  });
+}
+function paintCrits(){
+  CRITS.forEach(function(c){
+    var v = scores[c.k];
+    [].forEach.call($('crit-' + c.k).querySelectorAll('.scale button'), function(b){ b.setAttribute('aria-checked', String(+b.getAttribute('data-v') === v)); });
+    var t = $('val-' + c.k); t.textContent = (v ? v : '—') + ' / 10'; t.classList.toggle('set', !!v);
+  });
+  var t = totalOf(scores);
+  $('totalNum').textContent = t === null ? '—' : t; $('stTotal').textContent = t === null ? '—' : t;
+}
+
+/* ===== 身分 ===== */
+function identify(raw, quiet){
+  var sid = String(raw || '').trim().toUpperCase().replace(/\s+/g, '');
+  var who = $('who'); who.hidden = false; who.className = 'who';
+  me = null;
+  if(!/^[A-Z]\d{8}$/.test(sid)){
+    if(!quiet){ who.classList.add('bad'); who.textContent = '學號格式不對（1 個英文字母＋8 位數字，例 B11556001）'; }
+    else who.hidden = true;
+    refresh(); return;
+  }
+  var sh = shOf(sid), hit = DATA.idx[sh];
+  if(!hit){
+    who.classList.add('bad');
+    who.innerHTML = '';
+    who.appendChild(document.createTextNode('查無此學號：' + sid));
+    who.appendChild(el('small', {text:'請確認是計算機概論實習（4157）四資管一A 的學號；確定沒打錯請告訴老師。'}));
+    refresh(); return;
+  }
+  lsSet(KEY_SID, sid);
+  if(!hit[0]){
+    who.classList.add('warn'); who.innerHTML = '';
+    who.appendChild(document.createTextNode('⚠ ' + hit[1] + '（末四碼 ' + hit[2] + '）：你還沒有實習分組，暫時不能互評。'));
+    who.appendChild(el('small', {text:DATA.ungroupTip}));
+    refresh(); return;
+  }
+  me = {sid:sid, sh:sh, g:hit[0], name:hit[1], l4:hit[2]};
+  var gr = grp(me.g);
+  who.classList.add('ok'); who.innerHTML = '';
+  who.appendChild(document.createTextNode('✅ ' + me.name + '（末四碼 ' + me.l4 + '）・第 ' + me.g + ' 組'));
+  who.appendChild(el('small', {text:gr.topic + '｜組員：' + gr.m.join('、')}));
+  if(target === me.g) target = 0;
+  refresh();
+}
+function refresh(){
+  var on = !!me;
+  $('pickCard').style.opacity = on ? '' : '.55';
+  $('rateCard').style.opacity = on ? '' : '.55';
+  $('submitBtn').disabled = !on;
+  $('sticky').hidden = !on;
+  if(on) $('stWho').textContent = me.name + '・第 ' + me.g + ' 組';
+  paintGroups(); paintTarget(); renderRecords();
+}
+
+/* ===== 受評組 ===== */
+function pick(g){
+  if(!me){ $('sid').focus(); identifyFromInput(); if(!me) return; }
+  if(g === me.g) return;
+  target = g;
+  var prev = rated()[g];
+  scores = {}; $('comment').value = '';
+  if(prev){ CRITS.forEach(function(c){ scores[c.k] = prev.detail.c[c.k]; }); $('comment').value = prev.detail.comment || ''; }
+  $('cnt').textContent = $('comment').value.length;
+  $('errors').innerHTML = ''; $('receipt').hidden = true;
+  paintGroups(); paintTarget(); paintCrits();
+  $('rateCard').scrollIntoView({behavior:'smooth', block:'start'});
+}
+function paintTarget(){
+  var box = $('target'); box.innerHTML = '';
+  if(!target){ box.appendChild(el('div', {class:'t1', text: me ? '請在上方選擇受評組' : '請先輸入學號'})); return; }
+  var gr = grp(target), prev = rated()[target];
+  box.appendChild(el('div', {class:'t1', text:'第 ' + gr.g + ' 組｜' + gr.topic}));
+  box.appendChild(el('div', {class:'t2', text:'組員：' + gr.m.join('、') + (prev ? '　（你已評過這組，送出會更新為新分數）' : '')}));
+}
+
+/* ===== 送出 ===== */
+function validate(){
+  var e = [];
+  if(!me) e.push('請先輸入學號並確認');
+  if(!target) e.push('請選擇受評組');
+  else if(me && target === me.g) e.push('不能評自己這一組');
+  var miss = CRITS.filter(function(c){ return !(scores[c.k] >= 1); }).map(function(c){ return c.name; });
+  if(miss.length) e.push('還沒評：' + miss.join('、'));
+  return e;
+}
+function loadRecs(){ var r = lsGet(KEY_REC, []); return Array.isArray(r) ? r : []; }
+function saveRecs(r){ lsSet(KEY_REC, r); }
+function hasCloud(){ return !!(window.AECloud && AECloud.ready()); }
+function submit(){
+  var errs = validate(), ul = $('errors'); ul.innerHTML = '';
+  if(errs.length){ errs.forEach(function(m){ ul.appendChild(el('li', {text:m})); }); return; }
+  var gr = grp(target), c = {};
+  CRITS.forEach(function(x){ c[x.k] = scores[x.k]; });
+  var rec = {
+    v:2, app:CLOUD_APP, kind:CLOUD_KIND, id:uid(),
+    sid:me.l4, name:me.name, cls:DATA.cls, ts:new Date().toISOString(), score:totalOf(c), max:100,
+    detail:{ sh:me.sh, unit:DATA.unit, course:DATA.course, raterGroup:me.g, targetGroup:target, topic:gr.topic,
+      c:c, w:{inno:40, comp:35, oral:15, qa:10}, scale:'1-10', comment:String($('comment').value).trim() },
+    cloud: hasCloud() ? 'pending' : 'local'
+  };
+  var recs = loadRecs().filter(function(r){ return !(r.detail.sh === me.sh && r.detail.targetGroup === target); });
+  var replaced = recs.length !== loadRecs().length;
+  recs.push(rec); saveRecs(recs);
+  pushCloud([rec]);
+  var rc = $('receipt'); rc.hidden = false; rc.innerHTML = '';
+  rc.appendChild(el('h2', {text:(replaced ? '已更新' : '已送出') + '：第 ' + target + ' 組 ' + rec.score + ' 分'}));
+  var left = NG - 1 - Object.keys(rated()).length;
+  rc.appendChild(el('p', {class:'lead', text: left > 0 ? '再評下一組：還有 ' + left + ' 組沒評（依當天上台的組別評即可）。' : '全部組別都評完了，謝謝！'}));
+  target = 0; scores = {}; $('comment').value = ''; $('cnt').textContent = '0';
+  paintGroups(); paintTarget(); paintCrits(); renderRecords();
+  rc.scrollIntoView({behavior:'smooth', block:'center'});
+}
+function markCloud(ids, st){ var recs = loadRecs(); recs.forEach(function(r){ if(ids.indexOf(r.id) >= 0) r.cloud = st; }); saveRecs(recs); renderRecords(); }
+function stripLocal(r){ var o = JSON.parse(JSON.stringify(r)); delete o.cloud; return o; }
+function pushCloud(recs){
+  if(!hasCloud() || !recs.length) return Promise.resolve(false);
+  var ids = recs.map(function(r){ return r.id; });
+  return AECloud.push(recs.map(stripLocal)).then(function(res){
+    var st = res && res.offline ? 'local' : (res && res.error ? 'queued' : 'sent');
+    markCloud(ids, st); return st === 'sent';
+  }, function(){ markCloud(ids, 'queued'); return false; });
+}
+function refreshCloudStatus(){
+  if(!hasCloud() || !AECloud.queue) return;
+  var q = AECloud.queue().map(function(r){ return r.id; }), recs = loadRecs(), ch = false;
+  recs.forEach(function(r){ if((r.cloud === 'queued' || r.cloud === 'failed') && q.indexOf(r.id) < 0){ r.cloud = 'sent'; ch = true; } });
+  if(ch){ saveRecs(recs); renderRecords(); }
+}
+function renderRecords(){
+  var box = $('records'), recs = loadRecs().filter(function(r){ return !me || r.detail.sh === me.sh; });
+  box.innerHTML = '';
+  $('resend').hidden = !hasCloud() || !recs.some(function(r){ return r.cloud === 'failed' || r.cloud === 'queued' || r.cloud === 'local'; });
+  if(!recs.length){ box.appendChild(el('p', {class:'empty', text:'還沒有送出的評分。'})); return; }
+  recs.sort(function(a, b){ return a.detail.targetGroup - b.detail.targetGroup; });
+  var head = el('tr', null, ['受評組','題目'].concat(CRITS.map(function(c){ return c.name; })).concat(['總分','時間','上傳']).map(function(h, i){ return el('th', {class: i >= 2 && i <= 6 ? 'n' : '', text:h}); }));
+  var tb = el('tbody');
+  recs.forEach(function(r){
+    var d = r.detail;
+    tb.appendChild(el('tr', null, [el('td', {text:'第 ' + d.targetGroup + ' 組'}), el('td', {text:d.topic})]
+      .concat(CRITS.map(function(c){ return el('td', {class:'n', text:String(d.c[c.k])}); }))
+      .concat([el('td', {class:'n', text:String(r.score)}), el('td', {text:fmtTime(r.ts)}), el('td', {text:CLOUDL[r.cloud] || r.cloud})])));
+  });
+  box.appendChild(el('table', null, [el('thead', null, [head]), tb]));
+}
+function myCSV(){
+  var recs = loadRecs();
+  var rows = [['時間','評分者末四碼','評分者','評分者組別','受評組別','題目'].concat(CRITS.map(function(c){ return c.name + '(1-10)'; })).concat(['加權總分','建議','上傳','紀錄ID'])];
+  recs.forEach(function(r){ var d = r.detail; rows.push([fmtTime(r.ts), r.sid, r.name, d.raterGroup, d.targetGroup, d.topic].concat(CRITS.map(function(c){ return d.c[c.k]; })).concat([r.score, d.comment, CLOUDL[r.cloud] || r.cloud, r.id])); });
+  return toCSV(rows);
+}
+
+/* ===== 教師彙整 ===== */
+var T = null;
+function parseDetail(r){ if(typeof r.detail === 'string'){ try{ r.detail = JSON.parse(r.detail); }catch(e){ r.detail = {}; } } return r; }
+function aggregate(list){
+  var raw = list.map(parseDetail).filter(function(r){ return r.detail && r.detail.unit === DATA.unit; });
+  var latest = {}, invalid = {notInRoster:0, ungrouped:0, self:0, badGroup:0};
+  raw.forEach(function(r){
+    var d = r.detail, hit = DATA.idx[d.sh], tg = +d.targetGroup;
+    if(!hit){ invalid.notInRoster++; return; }
+    if(!hit[0]){ invalid.ungrouped++; return; }
+    if(!(tg >= 1 && tg <= NG)){ invalid.badGroup++; return; }
+    if(hit[0] === tg){ invalid.self++; return; }
+    var key = d.sh + '|' + tg;
+    if(!latest[key] || String(r.ts) > String(latest[key].ts)) latest[key] = r;
+  });
+  var valid = Object.keys(latest).map(function(k){ return latest[k]; });
+  var by = DATA.groups.map(function(){ return []; });
+  valid.forEach(function(r){ by[r.detail.targetGroup - 1].push(r); });
+  var rows = DATA.groups.map(function(gr, i){
+    var rs = by[i], n = rs.length, o = {g:gr.g, topic:gr.topic, n:n};
+    CRITS.forEach(function(c){ o[c.k] = n ? rs.reduce(function(s, r){ return s + (+r.detail.c[c.k] || 0); }, 0) / n : null; });
+    var tot = rs.map(function(r){ return +r.score || totalOf(r.detail.c) || 0; }).sort(function(a, b){ return a - b; });
+    o.mean = n ? tot.reduce(function(s, v){ return s + v; }, 0) / n : null;
+    var tt = n >= 5 ? tot.slice(1, -1) : tot;
+    o.trim = tt.length ? tt.reduce(function(s, v){ return s + v; }, 0) / tt.length : null;
+    o.comments = rs.map(function(r){ return r.detail.comment; }).filter(Boolean);
+    return o;
+  });
+  var ranked = rows.filter(function(o){ return o.trim !== null; }).sort(function(a, b){ return b.trim - a.trim; });
+  ranked.forEach(function(o, i){ o.rank = i + 1; });
+  var cnt = {};
+  valid.forEach(function(r){ cnt[r.detail.sh] = (cnt[r.detail.sh] || 0) + 1; });
+  var part = Object.keys(DATA.idx).map(function(sh){ var h = DATA.idx[sh]; return {sh:sh, g:h[0], name:h[1], l4:h[2], n:cnt[sh] || 0}; })
+    .sort(function(a, b){ return (a.g || 99) - (b.g || 99) || a.l4.localeCompare(b.l4); });
+  return {raw:raw, valid:valid, rows:rows, part:part, invalid:invalid};
+}
+function f1(v){ return v === null || v === undefined ? '—' : (Math.round(v * 10) / 10).toFixed(1); }
+function renderTeacher(){
+  var s = $('tSum'), p = $('tPart'); s.innerHTML = ''; p.innerHTML = '';
+  var head = el('tr', null, ['排名','組','題目','評分人數'].concat(CRITS.map(function(c){ return c.name; })).concat(['平均','截尾平均']).map(function(h, i){ return el('th', {class: i === 2 ? '' : 'n', text:h}); }));
+  var tb = el('tbody');
+  T.rows.forEach(function(o){
+    tb.appendChild(el('tr', null, [
+      el('td', {class:'n', text:o.rank ? String(o.rank) : '—'}), el('td', {class:'n', text:String(o.g)}), el('td', {text:o.topic}),
+      el('td', {class:'n'}, [String(o.n), o.n && o.n < 3 ? el('span', {class:'chip warn', text:' 少', style:'margin-left:4px'}) : null])
+    ].concat(CRITS.map(function(c){ return el('td', {class:'n', text:f1(o[c.k])}); }))
+     .concat([el('td', {class:'n', text:f1(o.mean)}), el('td', {class:'n', text:f1(o.trim)})])));
+  });
+  s.appendChild(el('table', null, [el('thead', null, [head]), tb]));
+  var zero = T.part.filter(function(x){ return x.g && !x.n; });
+  p.appendChild(el('p', {class:'msg', text:'參與狀況：已分組 ' + T.part.filter(function(x){ return x.g; }).length + ' 人，有評分 ' + T.part.filter(function(x){ return x.n; }).length + ' 人，尚未評分 ' + zero.length + ' 人' + (zero.length ? '：' + zero.map(function(x){ return x.name + '(' + x.l4 + ')'; }).join('、') : '') }));
+  var iv = T.invalid;
+  p.appendChild(el('p', {class:'msg', text:'原始 ' + T.raw.length + ' 筆 → 有效 ' + T.valid.length + ' 筆（排除：名單外 ' + iv.notInRoster + '、未分組 ' + iv.ungrouped + '、評本組 ' + iv.self + '、組別錯誤 ' + iv.badGroup + '；重評取最後一次）'}));
+  $('tTools').hidden = false;
+}
+function teacherLoad(){
+  var code = $('tcode').value.trim();
+  if(!window.AECloud || !AECloud.ready()){ $('tMsg').textContent = '雲端模組未載入，無法讀取。'; return; }
+  if(!code){ $('tMsg').textContent = '請輸入教師碼'; return; }
+  $('tMsg').textContent = '讀取中…';
+  AECloud.pull(CLOUD_KIND, code, {incremental:true}).then(function(list){
+    try{ if(AECloud.teacherCode) AECloud.teacherCode(code); }catch(e){}
+    T = aggregate(list.slice()); renderTeacher();
+    $('tMsg').textContent = '已讀取 ' + new Date().toLocaleTimeString() + '（再按一次「讀取」只抓新增）';
+  }).catch(function(e){ $('tMsg').textContent = '讀取失敗：' + e.message; });
+}
+function tCsv(which){
+  if(!T) return;
+  var rows;
+  if(which === 1){
+    rows = [['排名','組','題目','評分人數'].concat(CRITS.map(function(c){ return c.name + '平均'; })).concat(['平均','截尾平均','建議'])];
+    T.rows.forEach(function(o){ rows.push([o.rank || '', o.g, o.topic, o.n].concat(CRITS.map(function(c){ return f1(o[c.k]); })).concat([f1(o.mean), f1(o.trim), o.comments.join('｜')])); });
+  }else if(which === 2){
+    rows = [['組別','末四碼','姓名','有效評分組數']];
+    T.part.forEach(function(x){ rows.push([x.g || '未分組', x.l4, x.name, x.n]); });
+  }else{
+    rows = [['時間','評分者末四碼','評分者','評分者組別','受評組別','題目'].concat(CRITS.map(function(c){ return c.name; })).concat(['加權總分','建議','有效','紀錄ID'])];
+    var ok = {}; T.valid.forEach(function(r){ ok[r.id] = 1; });
+    T.raw.forEach(function(r){ var d = r.detail; rows.push([fmtTime(r.ts), r.sid, r.name, d.raterGroup, d.targetGroup, d.topic].concat(CRITS.map(function(c){ return d.c ? d.c[c.k] : ''; })).concat([r.score, d.comment, ok[r.id] ? '是' : '否', r.id])); });
+  }
+  download(['', '互評各組彙整', '互評參與狀況', '互評原始紀錄'][which] + '_計概實習4157.csv', toCSV(rows));
+}
+
+/* ===== 綁定 ===== */
+function identifyFromInput(){ identify($('sid').value); }
+$('sidBtn').addEventListener('click', identifyFromInput);
+$('sid').addEventListener('keydown', function(e){ if(e.key === 'Enter') identifyFromInput(); });
+$('comment').addEventListener('input', function(){ $('cnt').textContent = this.value.length; });
+$('submitBtn').addEventListener('click', submit);
+$('dlCsv').addEventListener('click', function(){ if(!loadRecs().length){ $('toolMsg').textContent = '還沒有紀錄'; return; } download('我的互評紀錄_計概實習4157.csv', myCSV()); });
+$('resend').addEventListener('click', function(){
+  var miss = loadRecs().filter(function(r){ return r.cloud !== 'sent'; });
+  $('toolMsg').textContent = '重送 ' + miss.length + ' 筆…';
+  pushCloud(miss).then(function(){ $('toolMsg').textContent = '已重送'; });
+});
+$('tBtn').addEventListener('click', teacherLoad);
+$('tcode').addEventListener('keydown', function(e){ if(e.key === 'Enter') teacherLoad(); });
+if(location.hash === '#teacher') $('teacher').open = true;
+
+buildGroups(); buildCrits(); paintCrits();
+var saved = lsGet(KEY_SID, '');
+if(saved){ $('sid').value = saved; identify(saved, true); } else refresh();
+setInterval(refreshCloudStatus, 15000);
+
+window.PeerLab = {aggregate:aggregate, totalOf:totalOf, shOf:shOf, DATA:DATA};
+})();
+</script>
+</body>
+</html>
