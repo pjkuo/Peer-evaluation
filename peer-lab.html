@@ -198,7 +198,7 @@ details.teacher summary{cursor:pointer;color:var(--muted)}
       <p class="msg" id="tMsg" role="status"></p>
       <div class="tbl" id="tSum"></div>
       <div class="tbl" id="tPart"></div>
-      <div class="tools" id="tTools" hidden>
+      <div class="tools" id="tTools">
         <button type="button" class="btn" id="tCsv1">下載各組彙整 CSV</button>
         <button type="button" class="btn" id="tCsv2">下載參與狀況 CSV</button>
         <button type="button" class="btn" id="tCsv3">下載原始評分 CSV</button>
@@ -256,10 +256,32 @@ function grp(g){ return DATA.groups[g - 1]; }
 function totalOf(c){ var t = 0; for(var i = 0; i < CRITS.length; i++){ var v = c[CRITS[i].k]; if(!(v >= 1 && v <= 10)) return null; t += CRITS[i].w * v / 10; } return Math.round(t * 10) / 10; }
 function csvCell(v){ v = (v === null || v === undefined) ? '' : String(v); if(/^[=+\-@]/.test(v)) v = "'" + v; return /[",\r\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }
 function toCSV(rows){ return '﻿' + rows.map(function(a){ return a.map(csvCell).join(','); }).join('\r\n'); }
+/* LINE／FB／IG 內建瀏覽器不支援檔案下載：改用系統分享，再不行就複製內容 */
+var INAPP = /\bLine\/|FBAN|FBAV|Instagram|MicroMessenger/i.test(navigator.userAgent);
+function copyText(text){
+  if(navigator.clipboard && navigator.clipboard.writeText) return navigator.clipboard.writeText(text);
+  return new Promise(function(ok, no){
+    var t = el('textarea', {style:'position:fixed;top:0;opacity:0'}); t.value = text; document.body.appendChild(t); t.select();
+    var done = false; try{ done = document.execCommand('copy'); }catch(e){} t.remove(); done ? ok() : no(new Error('copy'));
+  });
+}
+/* 回傳要顯示給使用者的訊息（Promise） */
 function download(name, text){
+  if(INAPP){
+    var useCopy = function(){ return copyText(text).then(
+      function(){ return '這個 App 的內建瀏覽器不能下載檔案，已改為複製內容，可貼到試算表；要存成檔案請改用 Chrome 或 Safari 開啟本頁。'; },
+      function(){ return '這個 App 的內建瀏覽器不能下載檔案，請從選單選「以預設瀏覽器開啟」再下載。'; }); };
+    try{
+      var f = new File([text], name, {type:'text/csv'});
+      if(navigator.canShare && navigator.canShare({files:[f]}))
+        return navigator.share({files:[f]}).then(function(){ return '已分享：' + name; }, function(e){ return e && e.name === 'AbortError' ? '已取消分享' : useCopy(); });
+    }catch(e){}
+    return useCopy();
+  }
   var b = new Blob([text], {type:'text/csv;charset=utf-8'}), a = document.createElement('a');
   a.href = URL.createObjectURL(b); a.download = name; document.body.appendChild(a); a.click();
-  setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); }, 500);
+  setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); }, 10000);
+  return Promise.resolve('已下載：' + name);
 }
 
 /* ===== 狀態 ===== */
@@ -539,7 +561,6 @@ function renderTeacher(){
   p.appendChild(el('p', {class:'msg', text:'參與狀況：已分組 ' + T.part.filter(function(x){ return x.g; }).length + ' 人，有評分 ' + T.part.filter(function(x){ return x.n; }).length + ' 人，尚未評分 ' + zero.length + ' 人' + (zero.length ? '：' + zero.map(function(x){ return x.name + '(' + x.l4 + ')'; }).join('、') : '') }));
   var iv = T.invalid;
   p.appendChild(el('p', {class:'msg', text:'原始 ' + T.raw.length + ' 筆 → 有效 ' + T.valid.length + ' 筆（排除：名單外 ' + iv.notInRoster + '、助教 ' + iv.ta + '、未分組 ' + iv.ungrouped + '、評本組 ' + iv.self + '、組別錯誤 ' + iv.badGroup + '；重評取最後一次）'}));
-  $('tTools').hidden = false;
 }
 function teacherLoad(){
   var code = $('tcode').value.trim();
@@ -553,7 +574,7 @@ function teacherLoad(){
   }).catch(function(e){ $('tMsg').textContent = '讀取失敗：' + e.message; });
 }
 function tCsv(which){
-  if(!T) return;
+  if(!T){ $('tMsg').textContent = '請先輸入教師碼並按「讀取」，再下載。'; return; }
   var rows;
   if(which === 1){
     rows = [['排名','組','題目','評分人數'].concat(CRITS.map(function(c){ return c.name + '平均'; })).concat(['平均','截尾平均','建議'])];
@@ -566,7 +587,7 @@ function tCsv(which){
     var ok = {}; T.valid.forEach(function(r){ ok[r.id] = 1; });
     T.raw.forEach(function(r){ var d = r.detail; rows.push([fmtTime(r.ts), r.sid, r.name, d.raterGroup, d.targetGroup, d.topic].concat(CRITS.map(function(c){ return d.c ? d.c[c.k] : ''; })).concat([r.score, d.comment, ok[r.id] ? '是' : '否', r.id])); });
   }
-  download(['', '互評各組彙整', '互評參與狀況', '互評原始紀錄'][which] + '_計概實習4157.csv', toCSV(rows));
+  download(['', '互評各組彙整', '互評參與狀況', '互評原始紀錄'][which] + '_計概實習4157.csv', toCSV(rows)).then(function(m){ $('tMsg').textContent = m; });
 }
 
 /* ===== 綁定 ===== */
@@ -575,7 +596,8 @@ $('sidBtn').addEventListener('click', identifyFromInput);
 $('sid').addEventListener('keydown', function(e){ if(e.key === 'Enter') identifyFromInput(); });
 $('comment').addEventListener('input', function(){ $('cnt').textContent = this.value.length; });
 $('submitBtn').addEventListener('click', submit);
-$('dlCsv').addEventListener('click', function(){ if(!loadRecs().length){ $('toolMsg').textContent = '還沒有紀錄'; return; } download('我的互評紀錄_計概實習4157.csv', myCSV()); });
+$('dlCsv').addEventListener('click', function(){ if(!loadRecs().length){ $('toolMsg').textContent = '這台裝置沒有你送出的評分，所以沒有檔案可下載。全班成績請老師到下方「教師彙整」讀取後下載。'; return; }
+  download('我的互評紀錄_計概實習4157.csv', myCSV()).then(function(m){ $('toolMsg').textContent = m; }); });
 $('resend').addEventListener('click', function(){
   var miss = loadRecs().filter(function(r){ return r.cloud !== 'sent'; });
   $('toolMsg').textContent = '重送 ' + miss.length + ' 筆…';
@@ -583,6 +605,7 @@ $('resend').addEventListener('click', function(){
 });
 $('tBtn').addEventListener('click', teacherLoad);
 $('tcode').addEventListener('keydown', function(e){ if(e.key === 'Enter') teacherLoad(); });
+[1, 2, 3].forEach(function(k){ $('tCsv' + k).addEventListener('click', function(){ tCsv(k); }); });
 if(location.hash === '#teacher') $('teacher').open = true;
 
 buildGroups(); buildCrits(); paintCrits();
